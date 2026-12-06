@@ -1,0 +1,148 @@
+/* =========================================================
+   app.js: starts the app and decides which screen to show.
+   ---------------------------------------------------------
+   URLs look like  index.html#/parent/schedule
+                              ^role   ^page
+   Each page is an object { render(user) -> HTML, mount(el, user) }
+   defined in js/views/*.js
+   ========================================================= */
+
+const App = (() => {
+  const t = (...a) => I18n.t(...a);
+  const esc = Utils.esc;
+
+  // Menu for each role: [page, i18n label key, icon]
+  const NAV = {
+    parent: [['home', 'nav.home', 'home'], ['schedule', 'nav.schedule', 'calendar'], ['assistant', 'nav.assistant', 'spark'], ['feedback', 'nav.feedback', 'star'], ['profile', 'nav.profile', 'user']],
+    therapist: [['home', 'nav.today', 'home'], ['notes', 'nav.notes', 'note'], ['children', 'nav.myChildren', 'users'], ['profile', 'nav.profile', 'user']],
+    admin: [['home', 'nav.dashboard', 'home'], ['requests', 'nav.requests', 'inbox'], ['schedule', 'nav.schedule', 'calendar'], ['accounts', 'nav.accounts', 'users'], ['feedback', 'nav.feedback', 'chat'], ['announcements', 'nav.announcements', 'megaphone'], ['profile', 'nav.profile', 'user']]
+  };
+
+  const PAGES = () => ({
+    parent: ParentViews,
+    therapist: TherapistViews,
+    admin: AdminViews
+  });
+
+  function parseHash() {
+    const [, role, page] = (location.hash || '').split('/');
+    return { role, page };
+  }
+
+  function go(role, page) { location.hash = `#/${role}/${page}`; }
+
+  function render() {
+    const app = document.getElementById('app');
+    document.documentElement.lang = I18n.lang === 'fil' ? 'fil' : 'en';
+    const user = Auth.currentUser();
+
+    if (!user) {
+      app.innerHTML = SharedViews.login.render();
+      SharedViews.login.mount(app);
+      document.title = 'CareConnect · ' + t('auth.signIn');
+      return;
+    }
+
+    let { role, page } = parseHash();
+    if (role !== user.role || !NAV[user.role].some(([p]) => p === page)) {
+      go(user.role, 'home');
+      return; // hashchange will call render again
+    }
+
+    const views = PAGES()[role];
+    const view = page === 'profile' ? SharedViews.profile : views[page];
+    const unread = Store.notifications.unreadCount(user.id);
+    const pendingCount = role === 'admin' ? Store.requests.pending().length : 0;
+    const navLabel = NAV[role].find(([p]) => p === page)[1];
+
+    app.innerHTML = `
+      ${navigator.onLine ? '' : `<div class="offline-banner">${esc(t('common.offline'))}</div>`}
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">SJ</div>
+          <div><div class="brand-name">CareConnect</div><div class="muted small brand-sub">${esc(t('portal.' + role))}</div></div>
+        </div>
+        <div class="topbar-actions">
+          ${langToggle()}
+          <button class="icon-btn" id="notif-btn" aria-label="${esc(t('notif.title'))}" aria-expanded="false">
+            ${UI.icon('bell')}${unread ? `<span class="dot">${unread}</span>` : ''}
+          </button>
+          <a href="#/${role}/profile" class="avatar" title="${esc(user.name)}" aria-label="${esc(t('nav.profile'))}">${esc(Utils.initials(user.name))}</a>
+          <button class="icon-btn" id="logout-btn" aria-label="${esc(t('auth.signOut'))}" title="${esc(t('auth.signOut'))}">${UI.icon('logout')}</button>
+        </div>
+      </header>
+      <div class="shell">
+        <nav class="sidenav" aria-label="${esc(t('nav.main'))}">
+          ${NAV[role].map(([p, label, ic]) => `
+            <a class="nav-link ${p === page ? 'active' : ''}" href="#/${role}/${p}" ${p === page ? 'aria-current="page"' : ''}>
+              ${UI.icon(ic)}<span>${esc(t(label))}</span>
+              ${p === 'requests' && pendingCount ? `<span class="count">${pendingCount}</span>` : ''}
+            </a>`).join('')}
+        </nav>
+        <main class="main" id="main" tabindex="-1">${view.render(user)}</main>
+      </div>
+      <div id="notif-holder"></div>`;
+
+    document.title = `${t(navLabel)} · CareConnect`;
+    mountShell(app, user);
+    view.mount && view.mount(app.querySelector('#main'), user);
+  }
+
+  function langToggle() {
+    return `<div class="lang-toggle" role="group" aria-label="${esc(t('common.language'))}">
+      <button type="button" data-lang="en" aria-pressed="${I18n.lang === 'en'}">EN</button>
+      <button type="button" data-lang="fil" aria-pressed="${I18n.lang === 'fil'}">FIL</button>
+    </div>`;
+  }
+
+  function mountLangToggle(root) {
+    root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+      I18n.setLang(b.dataset.lang);
+      render();
+    }));
+  }
+
+  function mountShell(app, user) {
+    mountLangToggle(app);
+    app.querySelector('#logout-btn').addEventListener('click', () => {
+      Auth.logout();
+      location.hash = '';
+      render();
+    });
+    const btn = app.querySelector('#notif-btn');
+    btn.addEventListener('click', () => {
+      const holder = app.querySelector('#notif-holder');
+      if (holder.innerHTML) { holder.innerHTML = ''; btn.setAttribute('aria-expanded', 'false'); return; }
+      const list = Store.notifications.forUser(user.id);
+      holder.innerHTML = `
+        <div class="notif-panel" role="region" aria-label="${esc(t('notif.title'))}">
+          <div class="spread" style="padding:8px 0"><h3>${esc(t('notif.title'))}</h3>
+            ${list.length ? `<button class="btn btn-ghost btn-sm" id="notif-read">${esc(t('notif.markRead'))}</button>` : ''}</div>
+          ${list.length ? list.slice(0, 12).map((n) => `
+            <div class="notif-item ${n.read ? '' : 'unread'}">${esc(I18n.pick(n.text))}
+              <div class="muted small">${esc(Utils.timeAgo(n.createdAt))}</div></div>`).join('')
+            : `<p class="empty">${esc(t('notif.empty'))}</p>`}
+        </div>`;
+      btn.setAttribute('aria-expanded', 'true');
+      const markBtn = holder.querySelector('#notif-read');
+      if (markBtn) markBtn.addEventListener('click', () => { Store.notifications.markAllRead(user.id); render(); });
+    });
+  }
+
+  function start() {
+    window.addEventListener('hashchange', render);
+    window.addEventListener('online', render);
+    window.addEventListener('offline', render);
+    render();
+
+    // Register the service worker (makes the app installable and work offline).
+    // Service workers only run on http(s), not when opening the file directly.
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker not registered', e));
+    }
+  }
+
+  return { start, render, go, langToggle, mountLangToggle };
+})();
+
+App.start();

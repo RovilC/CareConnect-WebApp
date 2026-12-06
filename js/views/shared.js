@@ -1,0 +1,240 @@
+/* =========================================================
+   views/shared.js: screens every role uses
+   (login, forgot password, profile).
+   ========================================================= */
+
+const SharedViews = (() => {
+  const t = (...a) => I18n.t(...a);
+  const esc = Utils.esc;
+
+  /* ---------------- Login ---------------- */
+  const DEMO = [
+    ['auth.demoParent', 'ana@example.com', 'parent123'],
+    ['auth.demoTherapist', 'maria@stjude.test', 'therapist123'],
+    ['auth.demoAdmin', 'admin@stjude.test', 'admin123']
+  ];
+
+  const login = {
+    render() {
+      return `
+      <div class="auth">
+        <section class="auth-hero">
+          <div class="brand"><div class="logo" aria-hidden="true">SJ</div><div class="brand-name" style="font-size:18px">${esc(CENTER.name)}</div></div>
+          <div>
+            <h1>${esc(t('auth.heroTitle'))}</h1>
+            <p>${esc(t('auth.heroBody'))}</p>
+          </div>
+          <div class="auth-tags"><span>${esc(t('auth.tagInstall'))}</span><span>English · Filipino</span><span>${esc(t('auth.tagAI'))}</span></div>
+        </section>
+        <section class="auth-form-wrap">
+          <form class="auth-form" id="login-form" novalidate>
+            <div style="display:flex;justify-content:flex-end">${App.langToggle()}</div>
+            <h2 style="font-size:32px">${esc(t('auth.welcome'))}</h2>
+            <p class="muted">${esc(t('auth.subtitle'))}</p>
+            <div class="error-text hidden" id="login-error" role="alert"></div>
+            <div class="field">
+              <label class="label" for="email">${esc(t('auth.email'))}</label>
+              <input class="input" id="email" name="email" type="email" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label class="label" for="password">${esc(t('auth.password'))}</label>
+              <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="spread">
+              <label class="check"><input type="checkbox" name="remember" checked> ${esc(t('auth.remember'))}</label>
+              <a href="#" id="forgot-link">${esc(t('auth.forgot'))}</a>
+            </div>
+            <button class="btn btn-block" type="submit">${esc(t('auth.signIn'))}</button>
+            <p class="muted small">${esc(t('auth.noAccount'))}</p>
+            <div class="demo-box">
+              <strong>${esc(t('auth.demoTitle'))}</strong> ${esc(t('auth.demoHint'))}<br>
+              ${DEMO.map(([label, email, pw]) => `<button type="button" class="btn btn-outline btn-sm" data-email="${email}" data-pw="${pw}">${esc(t(label))}</button>`).join('')}
+            </div>
+          </form>
+        </section>
+      </div>`;
+    },
+
+    mount(root) {
+      App.mountLangToggle(root);
+      const form = root.querySelector('#login-form');
+      const errorBox = root.querySelector('#login-error');
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const { email, password, remember } = UI.formValues(form);
+        const result = Auth.login(email, password, remember);
+        if (!result.ok) {
+          errorBox.textContent = t(result.error);
+          errorBox.classList.remove('hidden');
+          return;
+        }
+        location.hash = `#/${result.user.role}/home`;
+        App.render();
+      });
+
+      root.querySelectorAll('[data-email]').forEach((b) => b.addEventListener('click', () => {
+        form.email.value = b.dataset.email;
+        form.password.value = b.dataset.pw;
+        form.requestSubmit();
+      }));
+
+      root.querySelector('#forgot-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        forgotPassword(form.email.value);
+      });
+    }
+  };
+
+  /** Two-step dialog: 1) enter email  2) enter code + new password */
+  function forgotPassword(prefill = '') {
+    UI.modal({
+      title: t('auth.forgotTitle'),
+      body: `
+        <form id="fp-step1" class="stack-sm" novalidate>
+          <p>${esc(t('auth.forgotBody'))}</p>
+          <div class="field"><label class="label" for="fp-email">${esc(t('auth.registeredEmail'))}</label>
+            <input class="input" id="fp-email" name="email" type="email" value="${esc(prefill)}"></div>
+          <button class="btn" type="submit">${esc(t('common.continue'))}</button>
+        </form>
+        <form id="fp-step2" class="stack-sm hidden" novalidate>
+          <div class="demo-box" id="fp-code-note"></div>
+          <div class="field"><label class="label" for="fp-code">${esc(t('auth.code'))}</label>
+            <input class="input" id="fp-code" name="code" inputmode="numeric" maxlength="6"></div>
+          <div class="field"><label class="label" for="fp-new">${esc(t('auth.newPassword'))}</label>
+            <input class="input" id="fp-new" name="password" type="password" autocomplete="new-password"></div>
+          <div class="field"><label class="label" for="fp-confirm">${esc(t('auth.confirmPassword'))}</label>
+            <input class="input" id="fp-confirm" name="confirm" type="password" autocomplete="new-password"></div>
+          <p class="muted small">${esc(t('auth.pwRule'))}</p>
+          <button class="btn" type="submit">${esc(t('auth.resetPassword'))}</button>
+        </form>`,
+      onMount(el, close) {
+        const s1 = el.querySelector('#fp-step1');
+        const s2 = el.querySelector('#fp-step2');
+        s1.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const r = Auth.requestReset(s1.email.value);
+          if (!r.ok) return UI.showErrors(s1, { email: r.error });
+          el.querySelector('#fp-code-note').textContent = t('auth.codeSentDemo', { code: r.code });
+          s1.classList.add('hidden');
+          s2.classList.remove('hidden');
+          s2.code.focus();
+        });
+        s2.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const { code, password, confirm } = UI.formValues(s2);
+          const r = Auth.resetPassword(code, password, confirm);
+          if (!r.ok) {
+            const field = r.error === 'auth.errCode' ? 'code' : r.error === 'auth.errPwMatch' ? 'confirm' : 'password';
+            return UI.showErrors(s2, { [field]: r.error });
+          }
+          close();
+          UI.toast(t('auth.resetDone'));
+        });
+      }
+    });
+  }
+
+  /* ---------------- Profile ---------------- */
+  const profile = {
+    render(user) {
+      const kids = user.role === 'parent' ? Store.children.ofParent(user.id) : [];
+      const row = (label, value) => `<div class="list-item"><span class="muted">${esc(label)}</span><strong>${esc(value || '—')}</strong></div>`;
+      return `
+        <div class="page-head"><h1>${esc(t('profile.title'))}</h1>
+          <div class="btn-row"><button class="btn" id="edit-profile">${esc(t('profile.edit'))}</button>
+          <button class="btn btn-outline" id="change-pw">${esc(t('profile.changePassword'))}</button></div></div>
+        <div class="grid">
+          <div class="card">
+            <div class="row" style="margin-bottom:12px"><div class="avatar" style="width:56px;height:56px;font-size:18px">${esc(Utils.initials(user.name))}</div>
+              <div><h2>${esc(user.name)}</h2><span class="badge badge-green">${esc(t('role.' + user.role))}</span></div></div>
+            ${row(t('profile.email'), user.email)}
+            ${row(t('profile.phone'), user.phone)}
+            ${user.role !== 'therapist' ? row(t('profile.address'), user.address) : ''}
+            ${user.birthday ? row(t('profile.birthday'), Utils.formatDate(user.birthday, { month: 'long', day: 'numeric', year: 'numeric' })) : ''}
+            ${user.role === 'therapist' ? row(t('profile.programs'), (user.programs || []).map(UI.programName).join(', ')) : ''}
+          </div>
+          ${kids.length ? `<div class="card"><h3 style="margin-bottom:8px">${esc(t('profile.children'))}</h3>
+            ${kids.map((c) => `<div class="list-item"><div><strong>${esc(Store.children.fullName(c))}</strong>
+              <div class="muted small">${esc(t('common.age', { n: Utils.ageFromBirthday(c.birthday) }))}</div></div>
+              <div class="row">${c.programs.map(UI.programBadge).join('')}</div></div>`).join('')}</div>` : ''}
+        </div>
+        <div class="card">
+          <h3>${esc(t('profile.demoData'))}</h3>
+          <p class="muted" style="margin:6px 0 12px">${esc(t('profile.demoDataBody'))}</p>
+          <button class="btn btn-danger" id="reset-data">${esc(t('profile.resetData'))}</button>
+        </div>`;
+    },
+
+    mount(el, user) {
+      el.querySelector('#edit-profile').addEventListener('click', () => editProfile(user));
+      el.querySelector('#change-pw').addEventListener('click', () => changePassword(user));
+      el.querySelector('#reset-data').addEventListener('click', async () => {
+        const ok = await UI.confirmDialog({ title: t('profile.resetData'), message: t('profile.resetConfirm'), confirmLabel: t('profile.resetData'), danger: true });
+        if (!ok) return;
+        Store.reset();
+        Auth.logout();
+        location.hash = '';
+        App.render();
+      });
+    }
+  };
+
+  function editProfile(user) {
+    UI.modal({
+      title: t('profile.edit'),
+      body: `<form id="pf" class="stack-sm" novalidate>
+        <div class="field"><label class="label" for="pf-name">${esc(t('profile.name'))}</label><input class="input" id="pf-name" name="name" value="${esc(user.name)}"></div>
+        <div class="field"><label class="label" for="pf-email">${esc(t('profile.email'))}</label><input class="input" id="pf-email" name="email" type="email" value="${esc(user.email)}"></div>
+        <div class="field"><label class="label" for="pf-phone">${esc(t('profile.phone'))}</label><input class="input" id="pf-phone" name="phone" value="${esc(user.phone || '')}"></div>
+        ${user.role !== 'therapist' ? `<div class="field"><label class="label" for="pf-address">${esc(t('profile.address'))}</label><input class="input" id="pf-address" name="address" value="${esc(user.address || '')}"></div>` : ''}
+      </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="pf-save">${esc(t('common.save'))}</button>`,
+      onMount(el, close) {
+        const form = el.querySelector('#pf');
+        const submit = () => {
+          const v = UI.formValues(form);
+          const errors = {};
+          if (!v.name) errors.name = 'form.required';
+          if (!Utils.isValidEmail(v.email)) errors.email = 'auth.errEmail';
+          else if (Store.users.emailTaken(v.email, user.id)) errors.email = 'form.emailTaken';
+          if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
+          if (!UI.showErrors(form, errors)) return;
+          Store.users.update(user.id, v);
+          close();
+          UI.toast(t('profile.saved'));
+          App.render();
+        };
+        el.querySelector('#pf-save').addEventListener('click', submit);
+        form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+      }
+    });
+  }
+
+  function changePassword(user) {
+    UI.modal({
+      title: t('profile.changePassword'),
+      body: `<form id="cp" class="stack-sm" novalidate>
+        <div class="field"><label class="label" for="cp-old">${esc(t('profile.currentPassword'))}</label><input class="input" id="cp-old" name="old" type="password" autocomplete="current-password"></div>
+        <div class="field"><label class="label" for="cp-new">${esc(t('auth.newPassword'))}</label><input class="input" id="cp-new" name="password" type="password" autocomplete="new-password"></div>
+        <div class="field"><label class="label" for="cp-confirm">${esc(t('auth.confirmPassword'))}</label><input class="input" id="cp-confirm" name="confirm" type="password" autocomplete="new-password"></div>
+        <p class="muted small">${esc(t('auth.pwRule'))}</p>
+      </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="cp-save">${esc(t('common.save'))}</button>`,
+      onMount(el, close) {
+        const form = el.querySelector('#cp');
+        el.querySelector('#cp-save').addEventListener('click', () => {
+          const v = UI.formValues(form);
+          if (v.old !== user.password) return UI.showErrors(form, { old: 'auth.errWrongCurrent' });
+          const err = Auth.validatePassword(v.password, v.confirm);
+          if (err) return UI.showErrors(form, { [err === 'auth.errPwMatch' ? 'confirm' : 'password']: err });
+          Store.users.update(user.id, { password: v.password });
+          close();
+          UI.toast(t('auth.resetDone'));
+        });
+      }
+    });
+  }
+
+  return { login, profile };
+})();

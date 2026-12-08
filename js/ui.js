@@ -63,23 +63,6 @@ const UI = (() => {
     root.appendChild(el);
     setTimeout(() => el.remove(), ms);
   }
-  /** Red message that stays a bit longer. */
-  function errorToast(message, ms = 6000) { toast(message, ms, 'error'); }
-
-  /** Shows the success message only if the change was really saved in the browser.
-      Returns true when saved. */
-  function savedToast(message) {
-    if (Store.lastSaveOk()) { toast(message); return true; }
-    errorToast(t('error.notSaved'), 8000);
-    return false;
-  }
-
-  /** For buttons on items that were removed or changed in another tab meanwhile. */
-  function goneToast() {
-    errorToast(t('error.gone'));
-    App.render();
-  }
-
   // ---------- Modal ----------
   let lastFocus = null;
   /**
@@ -119,9 +102,6 @@ const UI = (() => {
   }
 
   /** Yes/No dialog. Resolves true if the user confirms. */
-  /** Is a pop-up dialog open right now? */
-  function modalOpen() { const r = document.getElementById('modal-root'); return !!(r && r.innerHTML.trim()); }
-
   function confirmDialog({ title, message, confirmLabel, danger }) {
     return new Promise((resolve) => {
       let answered = false;
@@ -270,5 +250,32 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, errorToast, savedToast, goneToast, modal, modalOpen, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
 })();
+
+/* ---------- Error-message helpers (kept outside the block above on purpose,
+   so this file merges cleanly with other changes to UI's list). ---------- */
+Object.assign(UI, {
+  /** Red message that stays a bit longer. */
+  errorToast(message, ms = 6000) { UI.toast(message, ms, 'error'); },
+
+  /** Shows the success message only if the change was really saved in the browser.
+      Returns true when saved. */
+  savedToast(message) {
+    if (Store.lastSaveOk()) { UI.toast(message); return true; }
+    UI.errorToast(I18n.t('error.notSaved'), 8000);
+    return false;
+  },
+
+  /** For buttons on items that were removed or changed in another tab meanwhile. */
+  goneToast() {
+    UI.errorToast(I18n.t('error.gone'));
+    App.render();
+  },
+
+  /** Is a pop-up dialog open right now? */
+  modalOpen() {
+    const r = document.getElementById('modal-root');
+    return !!(r && r.innerHTML.trim());
+  }
+});

@@ -313,8 +313,115 @@ const STRINGS = {
   }
 };
 
+/* ---------- Text for error messages (added with the error-handling fixes) ---------- */
+Object.assign(STRINGS.en, {
+  'error.notSaved': 'Your change could not be saved on this device (browser storage is full or blocked). It will be lost when you close this page.',
+  'error.gone': 'This item was changed or removed (maybe in another tab). The page has been refreshed.',
+  'error.storageBlocked': 'Your browser is blocking storage, so changes will not be kept after you close this page.',
+  'error.storageFull': 'This browser\'s storage is full, so recent changes may not be kept. Reset the demo data in Profile to free space.',
+  'error.title': 'Something went wrong',
+  'error.body': 'This page could not be shown. Go back to the home page, or reset the demo data if it keeps happening.',
+  'error.home': 'Back to home',
+  'error.generic': 'Something went wrong. Please try again.',
+  'error.repaired': 'Some saved data was damaged and has been repaired or reset to the sample data.',
+  'error.unsavedTitle': 'Discard what you typed?',
+  'error.unsavedBody': 'You have text that isn\'t saved yet. If you continue, it will be lost.',
+  'error.discard': 'Discard',
+  'error.unknownChild': 'Unknown child',
+  'auth.errExpired': 'This code has expired. Please ask for a new one.',
+  'auth.errTooManyTries': 'Too many wrong codes. Please ask for a new one.',
+  'auth.errPwSame': 'Choose a password different from your current one.',
+  'form.tooLong': 'This is too long.',
+  'form.noTherapist': 'No active therapist offers this program yet.',
+  'form.badDate': 'Enter a valid date.',
+  'form.futureDate': 'This date can\'t be in the future.',
+  'land.alreadySent': 'We already got this message. We\'ll reply soon.',
+  'land.sendFailed': 'Sorry, your message could not be sent from this browser. Please call us at {phone}.',
+  'parent.noPrograms': 'This child isn\'t enrolled in a program yet. Please call the center at {phone}.',
+  'parent.slotTooSoon': 'That time is now less than 24 hours away. Please find slots again.',
+  'ai.fallback': '(The AI is not available right now, so this is a basic answer.)',
+  'therapist.summaryOutdated': 'You changed the notes after this summary was sent. Edit the summary if it needs updating.',
+  'therapist.draftReady': 'The parent summary draft for {name} is ready.',
+  'therapist.errSummaryEmpty': 'The summary can\'t be empty.',
+  'admin.alreadyDecided': 'This request was already handled.',
+  'admin.requestExpired': 'This session time has already passed. Decline the request instead.',
+  'admin.cancelConfirm': 'Cancel this session? {name}\'s parent will be notified right away.',
+  'admin.noChildrenYet': 'Add a parent account with a child (and a program) first.',
+  'admin.deactivateConfirm': '{name} won\'t be able to sign in. They have {n} upcoming session(s), which stay on the calendar until you cancel or move them.',
+  'admin.deactivated': '{name} was deactivated.',
+  'admin.activated': '{name} was activated.',
+  'conflict.pastDate': 'that time has already passed',
+  'conflict.lunchBreak': 'it overlaps the 12–1 PM lunch break',
+  'conflict.noTherapist': 'the therapist was not found',
+  'conflict.therapistInactive': 'the therapist\'s account is inactive',
+  'conflict.notQualified': 'the therapist doesn\'t teach this program',
+  'conflict.noChild': 'the child was not found',
+  'conflict.notEnrolled': 'the child isn\'t enrolled in this program',
+  'inq.replyHint': 'There is no email server yet. This saves your reply and opens your email app with it filled in. After you send it, confirm here to mark the inquiry Replied.',
+  'inq.replied': 'Inquiry marked Replied.',
+  'inq.pasteHere': '(Paste your reply here.)',
+  'inq.copied': 'Your reply was long, so it was copied. Paste it into the email.',
+  'inq.didSendTitle': 'Did you send the email?',
+  'inq.didSendBody': 'Mark this inquiry as Replied only if the email to {email} was sent.',
+  'inq.didSendYes': 'Yes, mark Replied',
+  'inq.replySavedOnly': 'Your reply was saved. The inquiry was not marked Replied.'
+});
+
+Object.assign(STRINGS.fil, {
+  'error.notSaved': 'Hindi ma-save sa device na ito ang pagbabago (puno o naka-block ang storage ng browser). Mawawala ito pagsara mo ng page.',
+  'error.gone': 'Binago o inalis na ang item na ito (baka sa ibang tab). Ni-refresh ang page.',
+  'error.storageBlocked': 'Naka-block ang storage ng browser mo, kaya hindi mase-save ang mga pagbabago pagsara ng page.',
+  'error.storageFull': 'Puno na ang storage ng browser, kaya baka hindi ma-save ang mga bagong pagbabago. I-reset ang demo data sa Profile.',
+  'error.title': 'May nangyaring mali',
+  'error.body': 'Hindi maipakita ang page na ito. Bumalik sa home, o i-reset ang demo data kung mauulit.',
+  'error.home': 'Bumalik sa home',
+  'error.generic': 'May nangyaring mali. Pakisubukang muli.',
+  'error.repaired': 'May sirang naka-save na data, kaya inayos ito o ibinalik sa sample data.',
+  'error.unsavedTitle': 'Itapon ang tinype mo?',
+  'error.unsavedBody': 'May hindi pa naka-save na text. Kung magpapatuloy ka, mawawala ito.',
+  'error.discard': 'Itapon',
+  'error.unknownChild': 'Hindi kilalang bata',
+  'auth.errExpired': 'Expired na ang code. Humingi ng bago.',
+  'auth.errTooManyTries': 'Masyadong maraming maling code. Humingi ng bago.',
+  'auth.errPwSame': 'Pumili ng password na iba sa kasalukuyan.',
+  'form.tooLong': 'Masyadong mahaba ito.',
+  'form.noTherapist': 'Wala pang aktibong therapist para sa programang ito.',
+  'form.badDate': 'Maglagay ng tamang petsa.',
+  'form.futureDate': 'Hindi puwedeng nasa hinaharap ang petsang ito.',
+  'land.alreadySent': 'Natanggap na namin ang mensaheng ito. Sasagot kami agad.',
+  'land.sendFailed': 'Paumanhin, hindi maipadala ang mensahe mula sa browser na ito. Tumawag sa {phone}.',
+  'parent.noPrograms': 'Hindi pa naka-enroll sa programa ang batang ito. Tumawag sa center sa {phone}.',
+  'parent.slotTooSoon': 'Wala nang 24 oras bago ang oras na iyon. Maghanap ulit.',
+  'ai.fallback': '(Hindi available ang AI ngayon, kaya simpleng sagot ito.)',
+  'therapist.summaryOutdated': 'Binago mo ang tala pagkatapos maipadala ang buod. I-edit ang buod kung kailangan.',
+  'therapist.draftReady': 'Handa na ang draft ng buod para kay {name}.',
+  'therapist.errSummaryEmpty': 'Hindi puwedeng walang laman ang buod.',
+  'admin.alreadyDecided': 'Naasikaso na ang hiling na ito.',
+  'admin.requestExpired': 'Lumipas na ang oras ng sesyong ito. Tanggihan na lang ang hiling.',
+  'admin.cancelConfirm': 'Kanselahin ang sesyong ito? Aabisuhan agad ang magulang ni {name}.',
+  'admin.noChildrenYet': 'Gumawa muna ng parent account na may bata (at programa).',
+  'admin.deactivateConfirm': 'Hindi na makakapag-sign in si {name}. May {n} paparating na sesyon, na mananatili sa kalendaryo hanggang kanselahin o ilipat mo.',
+  'admin.deactivated': 'Na-deactivate si {name}.',
+  'admin.activated': 'Na-activate si {name}.',
+  'conflict.pastDate': 'lumipas na ang oras na iyon',
+  'conflict.lunchBreak': 'tumatama sa lunch break (12–1 PM)',
+  'conflict.noTherapist': 'hindi makita ang therapist',
+  'conflict.therapistInactive': 'hindi aktibo ang account ng therapist',
+  'conflict.notQualified': 'hindi hawak ng therapist ang programang ito',
+  'conflict.noChild': 'hindi makita ang bata',
+  'conflict.notEnrolled': 'hindi naka-enroll ang bata sa programang ito',
+  'inq.replyHint': 'Wala pang email server. Ise-save ang sagot at bubuksan ang email app mo na may laman nang sagot. Pagkapadala, kumpirmahin dito para markahang Nasagot na.',
+  'inq.replied': 'Minarkahang Nasagot na.',
+  'inq.pasteHere': '(I-paste dito ang sagot mo.)',
+  'inq.copied': 'Mahaba ang sagot mo kaya kinopya ito. I-paste sa email.',
+  'inq.didSendTitle': 'Naipadala mo ba ang email?',
+  'inq.didSendBody': 'Markahang Nasagot na lang kung naipadala ang email kay {email}.',
+  'inq.didSendYes': 'Oo, markahang Nasagot',
+  'inq.replySavedOnly': 'Na-save ang sagot mo. Hindi minarkahang Nasagot na.'
+});
+
 const I18n = {
-  lang: localStorage.getItem('careconnect-lang') === 'fil' ? 'fil' : 'en',
+  lang: SafeStorage.get('careconnect-lang') === 'fil' ? 'fil' : 'en',
 
   t(key, vars = {}) {
     let text = STRINGS[this.lang][key] ?? STRINGS.en[key];
@@ -328,7 +435,7 @@ const I18n = {
 
   setLang(lang) {
     this.lang = lang === 'fil' ? 'fil' : 'en';
-    localStorage.setItem('careconnect-lang', this.lang);
+    SafeStorage.set('careconnect-lang', this.lang);
   },
 
   /** For data saved in both languages, like { en: '...', fil: '...' }. Plain strings pass through. */

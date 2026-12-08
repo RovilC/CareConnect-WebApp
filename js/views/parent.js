@@ -11,7 +11,7 @@ const ParentViews = (() => {
   /* Which child is selected (parents can have more than one). */
   function selectedChild(user) {
     const kids = Store.children.ofParent(user.id);
-    const saved = sessionStorage.getItem('cc-child');
+    const saved = SafeStorage.get('cc-child', 'session');
     return kids.find((c) => c.id === saved) || kids[0] || null;
   }
 
@@ -26,13 +26,13 @@ const ParentViews = (() => {
   }
   function mountChildSwitcher(el) {
     el.querySelectorAll('[data-child]').forEach((b) => b.addEventListener('click', () => {
-      sessionStorage.setItem('cc-child', b.dataset.child);
+      SafeStorage.set('cc-child', b.dataset.child, 'session');
       App.render();
     }));
   }
 
   function greeting() {
-    const h = new Date().getHours();
+    const h = Utils.now().getHours();
     return t(h < 12 ? 'greet.morning' : h < 18 ? 'greet.afternoon' : 'greet.evening');
   }
 
@@ -67,7 +67,7 @@ const ParentViews = (() => {
             <p class="muted small">${esc(t('common.age', { n: Utils.ageFromBirthday(child.birthday) }))}</p>
             ${kids.length > 1 ? `<div class="pills ph-kids" role="group" aria-label="${esc(t('parent.chooseChild'))}">
               ${kids.map((c) => `<button type="button" class="pill" data-child="${c.id}" aria-pressed="${c.id === child.id}">${esc(c.firstName)}</button>`).join('')}</div>` : ''}
-            <div class="ph-programs">${child.programs.map(UI.programBadge).join('')}</div>
+            <div class="ph-programs">${(child.programs || []).map(UI.programBadge).join('')}</div>
             ${therapists.length ? `<p class="small muted ph-ther">${esc(t('parent.therapists'))}: ${esc(therapists.join(', '))}</p>` : ''}
             <div class="qa">
               ${action('qa-request', 'calendar', t('parent.qaRequest'))}
@@ -120,17 +120,19 @@ const ParentViews = (() => {
           </div>
         </div>`;
     },
-    fab: (user) => (selectedChild(user) ? [{ label: t('parent.requestSession'), run: () => { sessionStorage.setItem('cc-open-request', '1'); App.go('parent', 'schedule'); } }] : null),
+    fab: (user) => (selectedChild(user) ? [{ label: t('parent.requestSession'), run: () => { SafeStorage.set('cc-open-request', '1', 'session'); App.go('parent', 'schedule'); } }] : null),
     mount(el, user) {
       mountChildSwitcher(el);
       const req = el.querySelector('#qa-request');
-      if (req) req.addEventListener('click', () => { sessionStorage.setItem('cc-open-request', '1'); App.go('parent', 'schedule'); });
+      if (req) req.addEventListener('click', () => { SafeStorage.set('cc-open-request', '1', 'session'); App.go('parent', 'schedule'); });
       const openCal = el.querySelector('#open-cal');
-      if (openCal) openCal.addEventListener('click', () => { scheduleView = 'calendar'; localStorage.setItem('cc-parent-view', 'calendar'); });
+      if (openCal) openCal.addEventListener('click', () => { scheduleView = 'calendar'; SafeStorage.set('cc-parent-view', 'calendar'); });
       const btn = el.querySelector('#add-cal');
       if (btn) btn.addEventListener('click', () => {
         const child = selectedChild(user);
-        const s = Store.sessions.upcomingOfChild(child.id)[0];
+        const s = child && Store.sessions.upcomingOfChild(child.id)[0];
+        // The session may have ended since the page was opened.
+        if (!s) { UI.toast(t('parent.noUpcoming')); App.render(); return; }
         Utils.downloadICS({
           title: `${UI.programName(s.program)} (${child.firstName})`,
           description: t('parent.with', { name: therapistName(s.therapistId) }),
@@ -141,7 +143,7 @@ const ParentViews = (() => {
   };
 
   /* ================= SCHEDULE ================= */
-  let scheduleView = localStorage.getItem('cc-parent-view') || 'list';
+  let scheduleView = SafeStorage.get('cc-parent-view') || 'list';
   let calWeek = null;
   const schedule = {
     render(user) {
@@ -210,17 +212,21 @@ const ParentViews = (() => {
       mountChildSwitcher(el);
       const child = selectedChild(user);
       if (!child) return;
-      if (sessionStorage.getItem('cc-open-request')) {
-        sessionStorage.removeItem('cc-open-request');
+      if (SafeStorage.get('cc-open-request', 'session')) {
+        SafeStorage.remove('cc-open-request', 'session');
         requestSession(user, child);
       }
       el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
         scheduleView = b.dataset.view;
-        localStorage.setItem('cc-parent-view', scheduleView);
+        SafeStorage.set('cc-parent-view', scheduleView);
         App.render();
       }));
       UI.mountCalendar(el, 'parent-cal', calWeek, (w) => { calWeek = w; App.render(); });
-      el.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => cancelSession(user, child, Store.sessions.get(b.dataset.cancel))));
+      el.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => {
+        const s = Store.sessions.get(b.dataset.cancel);
+        if (!s) return UI.goneToast();
+        cancelSession(user, child, s);
+      }));
     }
   };
 
@@ -241,6 +247,15 @@ const ParentViews = (() => {
           const form = el.querySelector('#cancel-form');
           const { reason } = UI.formValues(form);
           if (!reason) return UI.showErrors(form, { reason: 'form.required' });
+          if (reason.length > 500) return UI.showErrors(form, { reason: 'form.tooLong' });
+          // Check again: the dialog may have been open a while, or the admin changed the session meanwhile.
+          const now = Store.sessions.get(s.id);
+          if (!now || now.status !== 'confirmed') { close(); return UI.goneToast(); }
+          if (Utils.hoursUntil(now.date, now.start) < CENTER.cancelCutoffHours) {
+            close();
+            UI.errorToast(t('parent.tooLate', { phone: CENTER.phone }), 8000);
+            return App.render();
+          }
           Store.sessions.update(s.id, { status: 'cancel_requested' });
           Store.requests.create({ type: 'cancel', sessionId: s.id, childId: child.id, parentId: user.id, reason });
           Store.notifications.sendToRole('admin', {
@@ -248,7 +263,7 @@ const ParentViews = (() => {
             fil: `Humiling si ${user.name} na kanselahin ang sesyon ni ${child.firstName} sa ${s.date}.`
           });
           close();
-          UI.toast(t('parent.cancelSent'));
+          UI.savedToast(t('parent.cancelSent'));
           App.render();
         });
       }
@@ -256,6 +271,7 @@ const ParentViews = (() => {
   }
 
   function requestSession(user, child) {
+    if (!child || !(child.programs || []).length) { UI.errorToast(t('parent.noPrograms', { phone: CENTER.phone })); return; }
     let suggestions = [];
     let picked = 0;
     UI.modal({
@@ -297,25 +313,38 @@ const ParentViews = (() => {
           area.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => { picked = Number(b.dataset.slot); drawSlots(); }));
         };
 
-        el.querySelector('#find-slots').addEventListener('click', async () => {
+        const findBtn = el.querySelector('#find-slots');
+        findBtn.addEventListener('click', async () => {
           const { program, preference } = UI.formValues(form);
           area.innerHTML = `<p class="muted">${esc(t('ai.thinking'))}</p>`;
           sendBtn.disabled = true;
+          findBtn.disabled = true; // one search at a time
           try {
+            if (!Store.users.therapistsFor(program).length) {
+              suggestions = [];
+              area.innerHTML = `<p class="muted">${esc(t('form.noTherapist'))}</p>`;
+              return;
+            }
             const free = Scheduling.findFreeSlots({ childId: child.id, program, preference });
             suggestions = await AI.rankSlots({ slots: free, childId: child.id, program });
+            if (!el.isConnected) return; // dialog was closed while waiting
             picked = 0;
             drawSlots();
+            if (AI.usedFallback()) area.insertAdjacentHTML('afterbegin', `<p class="muted small">${esc(t('ai.fallback'))}</p>`);
           } catch (err) {
             console.error(err);
             area.innerHTML = `<p class="error-text">${esc(t('ai.error'))}</p>`;
+          } finally {
+            findBtn.disabled = false;
           }
         });
 
         sendBtn.addEventListener('click', () => {
           const slot = suggestions[picked];
+          if (!slot) return;
           // Check again in case something changed while the dialog was open.
-          if (Scheduling.conflicts(slot).length) { UI.toast(t('parent.slotTaken')); return; }
+          if (Scheduling.conflicts(slot).length) { UI.errorToast(t('parent.slotTaken')); return; }
+          if (Utils.hoursUntil(slot.date, slot.start) < CENTER.cancelCutoffHours) { UI.errorToast(t('parent.slotTooSoon')); return; }
           const s = Store.sessions.create({
             childId: slot.childId, therapistId: slot.therapistId, program: slot.program,
             date: slot.date, start: slot.start, end: slot.end, status: 'requested'
@@ -326,7 +355,7 @@ const ParentViews = (() => {
             fil: `Humiling si ${user.name} ng sesyon sa ${UI.programName(slot.program)} para kay ${child.firstName}.`
           });
           close();
-          UI.toast(t('parent.requestSent'));
+          UI.savedToast(t('parent.requestSent'));
           App.render();
         });
       }
@@ -334,7 +363,9 @@ const ParentViews = (() => {
   }
 
   /* ================= AI ASSISTANT ================= */
-  let chatHistory = []; // [{ from: 'me' | 'bot', text }]
+  // Chat messages for this visit, kept per person so nobody sees another parent's chat.
+  const chatByUser = {}; // { userId: [{ from: 'me' | 'bot', text }] }
+  const historyOf = (user) => (chatByUser[user.id] = chatByUser[user.id] || []);
   const SUGGESTED = ['chat.q1', 'chat.q2', 'chat.q3', 'chat.q4'];
 
   const assistant = {
@@ -351,12 +382,12 @@ const ParentViews = (() => {
             </div>
             <div class="chat" id="chat" aria-live="polite">
               <div class="bubble bot">${esc(t('chat.greeting', { name: user.name.split(' ')[0], kids: names.join(' & ') }))}</div>
-              ${chatHistory.map((m) => `<div class="bubble ${m.from}">${esc(m.text)}</div>`).join('')}
+              ${historyOf(user).map((m) => `<div class="bubble ${m.from}">${esc(m.text)}</div>`).join('')}
             </div>
             <div class="ai-suggest">${SUGGESTED.map((k) => `<button type="button" class="ai-chip" data-ask="${esc(t(k, { name: names[0] || '' }))}">${esc(t(k, { name: names[0] || '' }))}</button>`).join('')}</div>
             <form class="chat-input" id="chat-form">
               <label for="chat-msg" class="sr-only">${esc(t('chat.placeholder'))}</label>
-              <input class="input" id="chat-msg" name="msg" autocomplete="off" placeholder="${esc(t('chat.placeholder'))}">
+              <input class="input" id="chat-msg" name="msg" autocomplete="off" maxlength="500" placeholder="${esc(t('chat.placeholder'))}">
               <button class="btn" type="submit" aria-label="${esc(t('chat.send'))}">${UI.icon('send', 18)}</button>
             </form>
           </section>
@@ -382,14 +413,23 @@ const ParentViews = (() => {
       const form = el.querySelector('#chat-form');
       box.scrollTop = box.scrollHeight;
 
+      let waiting = false;
       const ask = async (text) => {
-        if (!text) return;
+        if (!text || waiting) return; // one question at a time
+        waiting = true;
+        text = text.slice(0, 500);
+        const chatHistory = historyOf(user);
         chatHistory.push({ from: 'me', text });
         box.insertAdjacentHTML('beforeend', `<div class="bubble me">${esc(text)}</div><div class="bubble bot typing" id="typing">${esc(t('ai.typing'))}</div>`);
         box.scrollTop = box.scrollHeight;
         form.msg.value = '';
         let reply;
-        try { reply = await AI.chat(text, user); } catch (e) { console.error(e); reply = t('ai.error'); }
+        try {
+          reply = await AI.chat(text, user);
+          if (AI.usedFallback()) reply += '\n\n' + t('ai.fallback');
+        } catch (e) { console.error(e); reply = t('ai.error'); }
+        if (!reply) reply = t('ai.error');
+        waiting = false;
         chatHistory.push({ from: 'bot', text: reply });
         const typing = box.querySelector('#typing');
         if (typing) typing.remove();
@@ -420,11 +460,12 @@ const ParentViews = (() => {
                   <svg width="40" height="40" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="${n <= rating ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
                 </button>`).join('')}
               </div>
+              <div class="error-text" id="rate-error" role="alert"></div>
             </div>
             <fieldset class="field fb-topics"><legend class="label">${esc(t('feedback.topic'))}</legend>
               <div class="lp-chips">${TOPICS.map((k, i) => `<label class="lp-chip"><input type="radio" name="topic" value="${k}" ${i === 0 ? 'checked' : ''}><span>${esc(t('topic.' + k))}</span></label>`).join('')}</div></fieldset>
             <div class="field"><label class="label" for="fb-msg">${esc(t('feedback.message'))}</label>
-              <textarea class="input" id="fb-msg" name="message" style="min-height:180px" placeholder="${esc(t('feedback.placeholder'))}"></textarea></div>
+              <textarea class="input" id="fb-msg" name="message" maxlength="1000" style="min-height:180px" placeholder="${esc(t('feedback.placeholder'))}"></textarea></div>
             <div class="spread">
               <label class="check"><input type="checkbox" name="anonymous"> ${esc(t('feedback.anonymous'))}</label>
               <button class="btn" type="submit">${UI.icon('send', 18)} ${esc(t('feedback.submit'))}</button>
@@ -443,6 +484,7 @@ const ParentViews = (() => {
       const stars = el.querySelectorAll('[data-star]');
       stars.forEach((b) => b.addEventListener('click', () => {
         rating = Number(b.dataset.star);
+        form.querySelector('#rate-error').textContent = '';
         // Update the stars in place so the message the parent typed isn't lost.
         stars.forEach((s) => {
           const n = Number(s.dataset.star);
@@ -453,12 +495,19 @@ const ParentViews = (() => {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const v = UI.formValues(form);
-        if (!rating) { UI.toast(t('feedback.errRating')); return; }
-        if (!UI.showErrors(form, v.message ? {} : { message: 'form.required' })) return;
+        const errors = {};
+        if (!v.message) errors.message = 'form.required';
+        else if (v.message.length > 1000) errors.message = 'form.tooLong';
+        UI.showErrors(form, errors);
+        // The stars aren't a normal field, so their message goes right under them.
+        const starsMsg = form.querySelector('#rate-error');
+        starsMsg.textContent = rating ? '' : t('feedback.errRating');
+        if (!rating) { form.querySelector('[data-star]').focus(); return; }
+        if (Object.keys(errors).length) return;
         Store.feedback.create({ parentId: v.anonymous ? null : user.id, rating, topic: v.topic, message: v.message, anonymous: !!v.anonymous });
         Store.notifications.sendToRole('admin', { en: 'New parent feedback was submitted.', fil: 'May bagong puna mula sa magulang.' });
         rating = 0;
-        UI.toast(t('feedback.thanks'));
+        UI.savedToast(t('feedback.thanks'));
         App.render();
       });
     }

@@ -10,7 +10,7 @@ const TherapistViews = (() => {
 
   /** My sessions that already happened (or are happening) and have no notes yet. */
   function needingNotes(user) {
-    const now = new Date();
+    const now = Utils.now();
     return Store.sessions.ofTherapist(user.id)
       .filter((s) => (s.status === 'completed' || s.status === 'confirmed') && Utils.toDateTime(s.date, s.start) <= now)
       .filter((s) => s.date >= Utils.addDays(Utils.today(), -14))
@@ -23,7 +23,7 @@ const TherapistViews = (() => {
   }
 
   function openNotes(sessionId) {
-    sessionStorage.setItem('cc-note-session', sessionId);
+    SafeStorage.set('cc-note-session', sessionId, 'session');
     App.go('therapist', 'notes');
   }
 
@@ -46,7 +46,7 @@ const TherapistViews = (() => {
       const weekStart = Utils.startOfWeek(today);
       const weekCount = mine.filter((s) => s.date >= weekStart && s.date <= Utils.addDays(weekStart, 6) && !['cancelled', 'declined'].includes(s.status)).length;
       const due = needingNotes(user);
-      const now = new Date();
+      const now = Utils.now();
       const weekDays = [0, 1, 2, 3, 4, 5].map((i) => Utils.addDays(weekStart, i))
         .map((d) => [d, mine.filter((s) => s.date === d && !['cancelled', 'declined'].includes(s.status)).length])
         .filter(([, n]) => n > 0);
@@ -88,13 +88,13 @@ const TherapistViews = (() => {
   /* ================= SESSION NOTES ================= */
   const notes = {
     render(user) {
-      const now = new Date();
+      const now = Utils.now();
       const recent = Store.sessions.ofTherapist(user.id)
         .filter((s) => ['completed', 'confirmed'].includes(s.status) && Utils.toDateTime(s.date, s.start) <= now && s.date >= Utils.addDays(Utils.today(), -21))
         .reverse();
       if (!recent.length) return `<div class="page-head"><h1>${esc(t('therapist.notesTitle'))}</h1></div><div class="card empty">${esc(t('therapist.noRecent'))}</div>`;
 
-      const wanted = sessionStorage.getItem('cc-note-session');
+      const wanted = SafeStorage.get('cc-note-session', 'session');
       const current = recent.find((s) => s.id === wanted) || needingNotes(user)[0] || recent[0];
       const note = Store.notes.forSession(current.id);
       const status = note ? note.summaryStatus : 'none';
@@ -134,6 +134,7 @@ const TherapistViews = (() => {
 
           <section class="card notes-summary" id="summary-area">
             ${status === 'draft' ? summaryEditor(note.summary) : ''}
+            ${note && note.summaryOutdated && status === 'approved' ? `<p class="app-banner" role="status" style="border-radius:10px;margin-bottom:10px">${esc(t('therapist.summaryOutdated'))}</p>` : ''}
             ${status === 'approved' ? `
               <div class="card card-success stack-sm">
                 <div class="spread"><strong>${esc(t('therapist.sentToParent'))}</strong>${UI.statusBadge('approved')}</div>
@@ -150,13 +151,31 @@ const TherapistViews = (() => {
       if (!editor) return;
       const sessionId = editor.dataset.sessionId;
       const session = Store.sessions.get(sessionId);
+      if (!session) return UI.goneToast();
       const form = el.querySelector('#note-form');
       const area = el.querySelector('#summary-area');
+      const savedText = form.text.value;
+      const unsaved = () => form.text.value.trim() !== savedText.trim();
 
-      el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { sessionStorage.setItem('cc-note-session', b.dataset.pick); App.render(); }));
+      // Picking another session would throw away notes that weren't saved: ask first.
+      el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', async () => {
+        if (b.dataset.pick === sessionId) return;
+        if (unsaved()) {
+          const ok = await UI.confirmDialog({ title: t('error.unsavedTitle'), message: t('error.unsavedBody'), confirmLabel: t('error.discard'), danger: true });
+          if (!ok) return;
+        }
+        SafeStorage.set('cc-note-session', b.dataset.pick, 'session');
+        App.render();
+      }));
+      // Closing the tab or reloading with unsaved notes: the browser asks "Leave site?".
+      window.onbeforeunload = () => (form.isConnected && unsaved() ? true : undefined);
 
       const saveNote = (extra = {}) => {
         const existing = Store.notes.forSession(sessionId);
+        // Notes changed after the parent summary was sent: remind the therapist to update it.
+        if (existing && existing.summaryStatus === 'approved' && form.text.value.trim() !== (existing.text || '') && !('summaryStatus' in extra)) {
+          extra = { ...extra, summaryOutdated: true };
+        }
         return Store.notes.save({
           id: existing ? existing.id : undefined,
           sessionId, childId: session.childId, therapistId: user.id,
@@ -168,9 +187,10 @@ const TherapistViews = (() => {
         e.preventDefault();
         if (!UI.showErrors(form, form.text.value.trim() ? {} : { text: 'form.required' })) return;
         saveNote();
-        if (session.status === 'confirmed' && Utils.toDateTime(session.date, session.end) <= new Date()) Store.sessions.update(session.id, { status: 'completed' });
-        UI.toast(t('therapist.notesSaved'));
-        sessionStorage.setItem('cc-note-session', sessionId);
+        if (!Store.lastSaveOk()) return UI.savedToast('');
+        if (session.status === 'confirmed' && Utils.toDateTime(session.date, session.end) <= Utils.now()) Store.sessions.update(session.id, { status: 'completed' });
+        UI.savedToast(t('therapist.notesSaved'));
+        SafeStorage.set('cc-note-session', sessionId, 'session');
         App.render();
       });
 
@@ -181,39 +201,56 @@ const TherapistViews = (() => {
         btn.disabled = true;
         area.innerHTML = `<div class="ai-box"><span class="muted">${esc(t('ai.thinking'))}</span></div>`;
         try {
-          const summary = await AI.summarize({
-            noteText: text,
-            child: Store.children.get(session.childId),
-            therapist: user,
-            program: session.program
+          const child = Store.children.get(session.childId);
+          if (!child) return UI.goneToast();
+          const summary = await AI.summarize({ noteText: text, child, therapist: user, program: session.program });
+          if (!summary || !String(summary).trim()) throw new Error('empty summary');
+          const existing = Store.notes.forSession(sessionId);
+          Store.notes.save({
+            id: existing ? existing.id : undefined,
+            sessionId, childId: session.childId, therapistId: user.id,
+            text, summary: String(summary).trim(), summaryStatus: 'draft', summaryOutdated: false
           });
-          saveNote({ summary, summaryStatus: 'draft' });
-          sessionStorage.setItem('cc-note-session', sessionId);
+          // If the therapist moved to another session while the AI was working,
+          // keep them where they are and just tell them the draft is ready.
+          const shown = document.querySelector('.notes-editor');
+          if (!shown || shown.dataset.sessionId !== sessionId) {
+            UI.toast(t('therapist.draftReady', { name: child.firstName }));
+            return;
+          }
+          if (AI.usedFallback()) UI.toast(t('ai.fallback'), 5000);
           App.render();
         } catch (err) {
           console.error(err);
-          area.innerHTML = `<p class="error-text">${esc(t('ai.error'))}</p>`;
+          if (area.isConnected) area.innerHTML = `<p class="error-text">${esc(t('ai.error'))}</p>`;
+        } finally {
           btn.disabled = false;
         }
       });
 
       const approveBtn = el.querySelector('#approve-summary');
       if (approveBtn) approveBtn.addEventListener('click', () => {
-        const summary = el.querySelector('#summary-text').value.trim();
-        if (!summary) return;
-        saveNote({ summary, summaryStatus: 'approved', createdAt: new Date().toISOString() });
+        const box = el.querySelector('#summary-text');
+        const summary = box.value.trim();
+        const msg = el.querySelector('#summary-error');
+        if (!summary) { msg.textContent = t('therapist.errSummaryEmpty'); box.focus(); return; }
         const child = Store.children.get(session.childId);
+        if (!child) return UI.goneToast();
+        const at = new Date().toISOString();
+        saveNote({ summary, summaryStatus: 'approved', approvedSummary: summary, approvedAt: at, summaryOutdated: false });
         Store.notifications.send(child.parentId, {
           en: `A new progress summary for ${child.firstName} is ready.`,
           fil: `May bagong buod ng progreso para kay ${child.firstName}.`
         });
-        UI.toast(t('therapist.summarySent'));
+        UI.savedToast(t('therapist.summarySent'));
         App.render();
       });
 
       const editApproved = el.querySelector('#edit-approved');
       if (editApproved) editApproved.addEventListener('click', () => {
-        saveNote({ summaryStatus: 'draft' });
+        // Parents keep seeing the approved text until the new version is approved.
+        const n = Store.notes.forSession(sessionId);
+        saveNote({ summaryStatus: 'draft', approvedSummary: (n && (n.approvedSummary || n.summary)) || '' });
         App.render();
       });
     }
@@ -226,12 +263,13 @@ const TherapistViews = (() => {
         <p class="muted small">${esc(t('therapist.summaryHint'))}</p>
         <label for="summary-text" class="sr-only">${esc(t('therapist.summaryDraft'))}</label>
         <textarea class="input" id="summary-text" style="min-height:130px">${esc(text)}</textarea>
+        <div class="error-text" id="summary-error" role="alert"></div>
         <div><button class="btn" id="approve-summary">${esc(t('therapist.approveSend'))}</button></div>
       </div>`;
   }
 
   /* ================= MY CHILDREN ================= */
-  let childrenView = localStorage.getItem('cc-therapist-view') || 'cards';
+  let childrenView = SafeStorage.get('cc-therapist-view') || 'cards';
   let childWeek = null;
   const children = {
     render(user) {
@@ -269,7 +307,7 @@ const TherapistViews = (() => {
     mount(el) {
       el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
         childrenView = b.dataset.view;
-        localStorage.setItem('cc-therapist-view', childrenView);
+        SafeStorage.set('cc-therapist-view', childrenView);
         App.render();
       }));
       UI.mountCalendar(el, 'th-cal', childWeek, (w) => { childWeek = w; App.render(); });

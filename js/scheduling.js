@@ -18,12 +18,28 @@ const Scheduling = {
    * @param {{childId, therapistId, date, start, end}} s
    * @param {string} [ignoreId] session id to skip (when editing)
    */
+  /** The lunch break. No sessions are booked from 12:00 to 13:00. */
+  LUNCH: ['12:00', '13:00'],
+
   conflicts(s, ignoreId) {
     const problems = [];
+    if (!s || !Utils.isISODate(s.date) || !Utils.isTime(s.start) || !Utils.isTime(s.end)) return ['badTime'];
     const weekday = (Utils.parseDate(s.date).getDay() + 6) % 7;
     if (!CENTER.openDays.includes(weekday)) problems.push('closedDay');
     if (Utils.timeToMinutes(s.start) < Utils.timeToMinutes(CENTER.openTime) || Utils.timeToMinutes(s.end) > Utils.timeToMinutes(CENTER.closeTime)) problems.push('outsideHours');
     if (Utils.timeToMinutes(s.end) <= Utils.timeToMinutes(s.start)) problems.push('badTime');
+    if (Utils.toDateTime(s.date, s.start) < Utils.now()) problems.push('pastDate');
+    if (Scheduling.overlaps(s.start, s.end, Scheduling.LUNCH[0], Scheduling.LUNCH[1])) problems.push('lunchBreak');
+
+    const therapist = Store.users.get(s.therapistId);
+    if (!therapist || therapist.role !== 'therapist') problems.push('noTherapist');
+    else {
+      if (therapist.status === 'inactive') problems.push('therapistInactive');
+      if (s.program && !(therapist.programs || []).includes(s.program)) problems.push('notQualified');
+    }
+    const child = Store.children.get(s.childId);
+    if (!child) problems.push('noChild');
+    else if (s.program && !(child.programs || []).includes(s.program)) problems.push('notEnrolled');
 
     Store.sessions.blocking().forEach((o) => {
       if (o.id === ignoreId || o.date !== s.date) return;
@@ -51,8 +67,8 @@ const Scheduling = {
     for (let i = 0; i <= days; i++) {
       const date = Utils.addDays(start, i);
       for (let m = open; m + duration <= close; m += 60) {
-        // Skip a lunch break from 12:00 to 13:00.
-        if (m < 13 * 60 && m + duration > 12 * 60) continue;
+        // Skip the lunch break.
+        if (Scheduling.overlaps(Utils.minutesToTime(m), Utils.minutesToTime(m + duration), Scheduling.LUNCH[0], Scheduling.LUNCH[1])) continue;
         if (preference === 'morning' && m >= 12 * 60) continue;
         if (preference === 'afternoon' && m < 12 * 60) continue;
         const startTime = Utils.minutesToTime(m);

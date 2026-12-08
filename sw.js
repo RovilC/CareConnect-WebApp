@@ -7,12 +7,13 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v4';
+const CACHE_VERSION = 'careconnect-v5';
 const APP_FILES = [
   './',
   './index.html',
   './manifest.json',
   './css/styles.css',
+  './js/storage.js',
   './js/i18n.js',
   './js/utils.js',
   './js/data.js',
@@ -35,7 +36,13 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(APP_FILES)));
+  // Save each file on its own: if one file fails to download, the others are still saved
+  // (cache.addAll would throw everything away because of one missing file).
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then((cache) => Promise.all(
+      APP_FILES.map((url) => cache.add(url).catch((err) => console.warn('Not cached:', url, err)))
+    ))
+  );
   self.skipWaiting();
 });
 
@@ -62,6 +69,16 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        // Offline and not saved: for a page, show the app (it has its own offline banner).
+        // For anything else (script, image...), say it failed instead of sending the page's HTML.
+        if (event.request.mode === 'navigate') {
+          const page = await caches.match('./index.html');
+          if (page) return page;
+        }
+        return Response.error();
+      })
   );
 });

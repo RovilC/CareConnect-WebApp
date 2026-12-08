@@ -53,12 +53,31 @@ const UI = (() => {
   const aiBadge = (label) => `<span class="badge badge-ai">${icon('spark', 12)} ${esc(label || 'AI')}</span>`;
 
   // ---------- Toast ----------
-  function toast(message, ms = 3200) {
+  function toast(message, ms = 3200, kind = '') {
+    const root = document.getElementById('toast-root');
+    if (!root) return;
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast' + (kind ? ' toast-' + kind : '');
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     el.textContent = message;
-    document.getElementById('toast-root').appendChild(el);
+    root.appendChild(el);
     setTimeout(() => el.remove(), ms);
+  }
+  /** Red message that stays a bit longer. */
+  function errorToast(message, ms = 6000) { toast(message, ms, 'error'); }
+
+  /** Shows the success message only if the change was really saved in the browser.
+      Returns true when saved. */
+  function savedToast(message) {
+    if (Store.lastSaveOk()) { toast(message); return true; }
+    errorToast(t('error.notSaved'), 8000);
+    return false;
+  }
+
+  /** For buttons on items that were removed or changed in another tab meanwhile. */
+  function goneToast() {
+    errorToast(t('error.gone'));
+    App.render();
   }
 
   // ---------- Modal ----------
@@ -100,6 +119,9 @@ const UI = (() => {
   }
 
   /** Yes/No dialog. Resolves true if the user confirms. */
+  /** Is a pop-up dialog open right now? */
+  function modalOpen() { const r = document.getElementById('modal-root'); return !!(r && r.innerHTML.trim()); }
+
   function confirmDialog({ title, message, confirmLabel, danger }) {
     return new Promise((resolve) => {
       let answered = false;
@@ -127,20 +149,34 @@ const UI = (() => {
   /** Shows error messages under fields. errors = { fieldName: 'i18n.key' } */
   function showErrors(form, errors) {
     form.querySelectorAll('.error-text[data-for]').forEach((e) => e.remove());
-    form.querySelectorAll('.invalid').forEach((e) => e.classList.remove('invalid'));
+    form.querySelectorAll('.invalid').forEach((e) => { e.classList.remove('invalid'); e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
     Object.entries(errors).forEach(([name, key]) => {
       const input = form.querySelector(`[name="${name}"]`);
-      if (!input) return;
-      input.classList.add('invalid');
-      input.setAttribute('aria-invalid', 'true');
       const msg = document.createElement('div');
       msg.className = 'error-text';
       msg.dataset.for = name;
       msg.textContent = t(key);
-      input.closest('.field').appendChild(msg);
+      if (!input) {
+        // No field with that name: show the message at the top of the form so it isn't lost.
+        msg.setAttribute('role', 'alert');
+        form.prepend(msg);
+        return;
+      }
+      input.classList.add('invalid');
+      input.setAttribute('aria-invalid', 'true');
+      const id = `err-${name}-${Math.random().toString(36).slice(2, 6)}`;
+      msg.id = id;
+      input.setAttribute('aria-describedby', id);
+      (input.closest('.field') || input.parentElement).appendChild(msg);
     });
-    const firstBad = form.querySelector('.invalid');
+    const firstBad = form.querySelector('.invalid:not([type=hidden])');
     if (firstBad) firstBad.focus();
+    else if (form.querySelector('.invalid[type=hidden]')) {
+      // e.g. "pick at least one program": focus the first checkbox near the message
+      const near = form.querySelector('.invalid[type=hidden]').closest('.field');
+      const box = near && near.querySelector('input:not([type=hidden])');
+      if (box) box.focus();
+    }
     return Object.keys(errors).length === 0;
   }
 
@@ -234,5 +270,5 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, errorToast, savedToast, goneToast, modal, modalOpen, confirmDialog, formValues, showErrors, programOptions };
 })();

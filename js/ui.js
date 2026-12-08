@@ -198,6 +198,9 @@ const UI = (() => {
     }));
   }
 
+  /** Colored tag for an announcement category. */
+  const annTag = (cat) => `<span class="badge ann-${esc(cat || 'general')}">${esc(t('ann.cat.' + (cat || 'general')))}</span>`;
+
   // ---------- Floating "+" button ----------
   /** actions = [{ label, icon?, run() }]. One action: the button runs it.
       Several actions: the button opens a small menu (speed dial). */
@@ -234,5 +237,5 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
 })();

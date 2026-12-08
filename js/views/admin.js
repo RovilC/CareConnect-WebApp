@@ -522,10 +522,12 @@ const AdminViews = (() => {
       const list = Store.announcements.all();
       return `
         <div class="page-head"><div><h1>${esc(t('nav.announcements'))}</h1><p class="muted">${esc(t('admin.annHint'))}</p></div></div>
-        <div class="card" style="max-width:760px">
+        <div class="row">${ANN_CATEGORIES.map(UI.annTag).join('')}</div>
+        <div class="card" style="max-width:860px">
           <h3 style="margin-bottom:6px">${esc(t('admin.posted'))}</h3>
-          ${list.length ? list.map((a) => `<div class="list-item"><div><strong>${esc(I18n.pick(a.title))}</strong>
-            <div class="muted small">${esc(Utils.formatDate(a.date))}</div></div>
+          ${list.length ? list.map((a) => `<div class="list-item ann-item"><div class="stack-sm" style="gap:6px">
+            <div class="row" style="gap:8px">${UI.annTag(a.category)}<span class="muted small">${esc(Utils.formatDate(a.date))}</span></div>
+            <strong>${esc(I18n.pick(a.title))}</strong></div>
             <button class="btn btn-ghost btn-sm" data-del="${a.id}">${esc(t('common.delete'))}</button></div>`).join('') : `<p class="empty">${esc(t('parent.noUpdates'))}</p>`}
         </div>`;
     },
@@ -544,8 +546,9 @@ const AdminViews = (() => {
     UI.modal({
       title: t('admin.newAnnouncement'),
       body: `<form id="ann-form" class="stack-sm" novalidate>
-          <div class="field"><label class="label" for="ann-en">${esc(t('admin.annEnglish'))}</label><input class="input" id="ann-en" name="en"></div>
-          <div class="field"><label class="label" for="ann-fil">${esc(t('admin.annFilipino'))}</label><input class="input" id="ann-fil" name="fil"></div>
+          <fieldset class="field ann-cats"><legend class="label">${esc(t('ann.category'))}</legend>
+            <div class="lp-chips">${ANN_CATEGORIES.map((c, i) => `<label class="lp-chip ann-chip ann-${c}"><input type="radio" name="category" value="${c}" ${i === 0 ? 'checked' : ''}><span>${esc(t('ann.cat.' + c))}</span></label>`).join('')}</div></fieldset>
+          <div class="field"><label class="label" for="ann-text">${esc(t('ann.text'))}</label><textarea class="input" id="ann-text" name="text" placeholder="${esc(t('ann.placeholder'))}"></textarea></div>
           <p class="muted small">${esc(t('admin.annHint'))}</p>
         </form>`,
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ann-save">${esc(t('admin.post'))}</button>`,
@@ -553,9 +556,9 @@ const AdminViews = (() => {
         const form = m.querySelector('#ann-form');
         const submit = () => {
           const v = UI.formValues(form);
-          if (!UI.showErrors(form, v.en ? {} : { en: 'form.required' })) return;
-          const title = { en: v.en, fil: v.fil || v.en };
-          Store.announcements.create({ title });
+          if (!UI.showErrors(form, v.text ? {} : { text: 'form.required' })) return;
+          const title = v.text;
+          Store.announcements.create({ title, category: v.category });
           Store.notifications.sendToRole('parent', title);
           close();
           UI.toast(t('admin.annPosted'));
@@ -583,7 +586,7 @@ const AdminViews = (() => {
           ${[...INQ_STATUSES, 'all'].map((st) => `<button class="tab" role="tab" data-inqtab="${st}" aria-selected="${inquiryFilter === st}">${esc(t(st === 'all' ? 'inq.all' : 'inq.status.' + st))} (${st === 'all' ? all.length : count(st)})</button>`).join('')}
         </div>
         ${list.length ? `<div class="stack-sm">${list.map((q) => `
-          <div class="card inq-card ${q.status === 'new' ? 'is-new' : ''}">
+          <div class="card inq-card">
             <div class="spread">
               <div class="row"><strong>${esc(q.name)}</strong>${inqBadge(q.status)}<span class="badge badge-blue">${esc(t('inq.topic.' + q.topic))}</span></div>
               <span class="muted small">${esc(Utils.timeAgo(q.createdAt))}</span>

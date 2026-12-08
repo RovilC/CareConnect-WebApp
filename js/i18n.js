@@ -155,7 +155,8 @@ const STRINGS = {
     'land.agePh': 'e.g. 4 years old', 'land.msgPh': 'Hi! When is the next available assessment schedule?', 'land.send': 'Send inquiry',
     'land.sentTitle': 'Thank you, {name}!', 'land.sentBody': 'Your inquiry was sent. We will reply to {email} within 1 to 2 working days.', 'land.sendAnother': 'Send another question',
     'land.invalidEmail': 'Enter a valid email address.', 'land.photos': 'Photos from Unsplash', 'land.placeholderNote': 'Contact details are sample data.',
-    'admin.newAnnouncement': 'New announcement', 'admin.annEnglish': 'Announcement (English)', 'admin.annFilipino': 'Announcement (Filipino, optional)',
+    'admin.newAnnouncement': 'New announcement', 'ann.category': 'Category', 'ann.text': 'Announcement', 'ann.placeholder': 'e.g. No sessions on Dec 30 (Rizal Day)',
+    'ann.cat.holiday': 'Holiday', 'ann.cat.event': 'Event', 'ann.cat.schedule': 'Schedule change', 'ann.cat.reminder': 'Reminder', 'ann.cat.general': 'General',
     'admin.annHint': 'All parents get a notification.', 'admin.post': 'Post', 'admin.posted': 'Posted announcements', 'admin.annPosted': 'Announcement posted.',
     'admin.annDeleteConfirm': 'Delete this announcement?'
   },
@@ -307,7 +308,8 @@ const STRINGS = {
     'land.agePh': 'hal. 4 na taon', 'land.msgPh': 'Hello po! Kailan ang susunod na bakanteng iskedyul ng assessment?', 'land.send': 'Ipadala',
     'land.sentTitle': 'Salamat, {name}!', 'land.sentBody': 'Naipadala na ang tanong mo. Sasagot kami sa {email} sa loob ng 1 hanggang 2 araw ng trabaho.', 'land.sendAnother': 'Magpadala ng isa pang tanong',
     'land.invalidEmail': 'Maglagay ng tamang email address.', 'land.photos': 'Mga larawan mula sa Unsplash', 'land.placeholderNote': 'Sample lamang ang kontak na detalye.',
-    'admin.newAnnouncement': 'Bagong anunsyo', 'admin.annEnglish': 'Anunsyo (English)', 'admin.annFilipino': 'Anunsyo (Filipino, opsyonal)',
+    'admin.newAnnouncement': 'Bagong anunsyo', 'ann.category': 'Kategorya', 'ann.text': 'Anunsyo', 'ann.placeholder': 'hal. Walang sesyon sa Dis 30 (Rizal Day)',
+    'ann.cat.holiday': 'Holiday', 'ann.cat.event': 'Event', 'ann.cat.schedule': 'Pagbabago sa iskedyul', 'ann.cat.reminder': 'Paalala', 'ann.cat.general': 'Pangkalahatan',
     'admin.annHint': 'Makakatanggap ng abiso ang lahat ng magulang.', 'admin.post': 'I-post', 'admin.posted': 'Mga naka-post na anunsyo', 'admin.annPosted': 'Na-post ang anunsyo.',
     'admin.annDeleteConfirm': 'Burahin ang anunsyong ito?'
   }

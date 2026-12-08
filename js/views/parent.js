@@ -113,8 +113,8 @@ const ParentViews = (() => {
               </section>
               <section class="card">
                 <h3 style="margin-bottom:6px">${esc(t('parent.updates'))}</h3>
-                ${news.length ? news.map((a) => `<div class="list-item"><div><strong>${esc(I18n.pick(a.title))}</strong>
-                  <div class="muted small">${esc(Utils.formatDate(a.date))}</div></div></div>`).join('') : `<p class="muted">${esc(t('parent.noUpdates'))}</p>`}
+                ${news.length ? news.map((a) => `<div class="list-item"><div class="stack-sm" style="gap:4px"><div class="row" style="gap:8px">${UI.annTag(a.category)}<span class="muted small">${esc(Utils.formatDate(a.date))}</span></div>
+                  <strong>${esc(I18n.pick(a.title))}</strong></div></div>`).join('') : `<p class="muted">${esc(t('parent.noUpdates'))}</p>`}
               </section>
             </div>
           </div>

@@ -217,7 +217,18 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
 /* ---------- Inquiries (admin) ---------- */
 .kpi-link { text-decoration: none; color: var(--text); font-weight: inherit; transition: border-color .15s; }
 .kpi-link:hover { border-color: var(--green-500); color: var(--text); }
-.inq-card.is-new { border-left: 4px solid #C2410C; }
+/* Announcement categories */
+.ann-holiday { --ann-bg: #FDE2E1; --ann-fg: #B42318; }
+.ann-event { --ann-bg: #EFE9FB; --ann-fg: #5B3AA8; }
+.ann-schedule { --ann-bg: #E3EEFA; --ann-fg: #1E4A7A; }
+.ann-reminder { --ann-bg: #FCEFD9; --ann-fg: #8A5300; }
+.ann-general { --ann-bg: #EEF2EF; --ann-fg: #3B4A40; }
+.badge[class*="ann-"] { background: var(--ann-bg); color: var(--ann-fg); }
+.lp-chip.ann-chip span { border-color: var(--ann-bg); background: var(--ann-bg); color: var(--ann-fg); }
+.lp-chip.ann-chip span:hover { background: var(--ann-bg); filter: brightness(.96); }
+.lp-chip.ann-chip input:checked + span { background: var(--ann-fg); border-color: var(--ann-fg); color: #fff; }
+.ann-cats { border: 0; padding: 0; margin: 0; }
+.ann-cats legend { padding: 0; margin-bottom: 8px; }
 .inq-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 .inq-meta span { display: inline-flex; align-items: center; gap: 6px; }
 .inq-reply { margin-top: 12px; background: var(--green-50); border-left: 3px solid var(--green-500); border-radius: 10px; padding: 10px 14px; font-size: 14px; }

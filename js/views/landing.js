@@ -22,11 +22,12 @@ const Landing = (() => {
     hero: unsplash('1708686816818-2b018e0c1296'),   // therapist playing with a child at a table
     hero2: unsplash('1770096679844-57ca92c2b64b'),  // children drawing with a teacher
     hero3: unsplash('1537655780520-1e392ead81f2'),  // toddlers with letter blocks
-    about: unsplash('1685362158423-abf004b858d2'),  // adult and child playing
-    LCD: unsplash('1709127347884-a106974ef58d'),
-    ABA: unsplash('1758273241260-f49172d876e3'),
-    SR: unsplash('1771765754567-e7b5bbf6a3b3'),
-    PG: unsplash('1613950190144-4f2a84c75e8c')
+    about: unsplash('1647627611823-d08fa901678e'),  // three children sitting in tall grass
+    LCD: unsplash('1607453998774-d533f65dac99'),    // children laughing and talking together
+    ABA: unsplash('1613950190144-4f2a84c75e8c'),    // child gluing paper onto a rainbow drawing
+    SR: unsplash('1771765754567-e7b5bbf6a3b3'),     // children learning with a teacher
+    PG: unsplash('1606092195730-5d7b9af1efc5'),     // children playing with a parachute
+    band: unsplash('1614113036347-9f60df80730a')    // children with bubbles (feedback section)
   };
   const TOPICS = ['assessment', 'services', 'fees', 'enrollment', 'other'];
   const PROGRAM_ICON = { LCD: 'chat', ABA: 'target', SR: 'note', PG: 'users' };
@@ -47,6 +48,7 @@ const Landing = (() => {
             <button type="button" data-scroll="lp-about">${esc(t('land.about'))}</button>
             <button type="button" data-scroll="lp-programs">${esc(t('land.programs'))}</button>
             <button type="button" data-scroll="lp-how">${esc(t('land.how'))}</button>
+            <button type="button" data-scroll="lp-feedback">${esc(t('land.reviews'))}</button>
             <button type="button" data-scroll="lp-inquiry">${esc(t('land.contact'))}</button>
           </nav>
           ${App.langToggle()}
@@ -132,6 +134,8 @@ const Landing = (() => {
         </div>
       </section>
 
+      ${feedbackSection()}
+
       <section class="lp-section lp-inq-section" id="lp-inquiry">
         <div class="lp-wrap">
           <div class="lp-inq">
@@ -160,6 +164,39 @@ const Landing = (() => {
         </div>
       </footer>
     </div>`;
+  }
+
+  /** Parent feedback (4 and 5 stars, with a message) shown as testimonials. */
+  function feedbackSection() {
+    const list = Store.feedback.all().filter((f) => f.rating >= 4 && f.message && f.message.length > 20).sort((a, b) => b.rating - a.rating).slice(0, 3);
+    if (!list.length) return '';
+    const all = Store.feedback.all();
+    const avg = all.length ? (all.reduce((n, f) => n + f.rating, 0) / all.length).toFixed(1) : '5.0';
+    const who = (f) => {
+      if (f.anonymous || !f.parentId) return t('land.fbAnon');
+      const p = Store.users.get(f.parentId);
+      const kid = p && Store.children.ofParent(p.id)[0];
+      return p ? `${p.name.split(' ')[0]} · ${kid ? t('land.fbParentOf', { name: kid.firstName }) : t('land.fbAnon')}` : t('land.fbAnon');
+    };
+    return `
+      <section class="lp-section lp-fb" id="lp-feedback">
+        <div class="lp-fb-bg">${photo(PHOTOS.band)}</div>
+        <div class="lp-wrap lp-fb-inner">
+          <div class="lp-fb-head">
+            <span class="lp-eyebrow lime">${esc(t('land.fbEyebrow'))}</span>
+            <h2>${esc(t('land.fbTitle'))}</h2>
+            <div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>
+          </div>
+          <div class="lp-fb-grid">
+            ${list.map((f) => `
+              <figure class="lp-quote">
+                <div class="lp-fb-stars">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</div>
+                <blockquote>${esc(f.message)}</blockquote>
+                <figcaption><span class="avatar">${esc(f.anonymous || !f.parentId ? 'SJ' : Utils.initials((Store.users.get(f.parentId) || {}).name || 'SJ'))}</span><span><strong>${esc(who(f))}</strong><span class="muted small" style="display:block">${esc(t('topic.' + f.topic))}</span></span></figcaption>
+              </figure>`).join('')}
+          </div>
+        </div>
+      </section>`;
   }
 
   function formHTML() {

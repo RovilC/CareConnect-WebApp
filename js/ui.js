@@ -144,6 +144,60 @@ const UI = (() => {
     return Object.keys(errors).length === 0;
   }
 
+  // ---------- Week calendar with a month header (used by every portal) ----------
+  /**
+   * opts = {
+   *   id: 'admin-cal',           unique id (used by mountCalendar)
+   *   weekStart: '2026-12-07',   Monday of the week to show
+   *   items: [{ date, html }],   what to show in each day (already sorted by time)
+   *   toolbar: '',               extra HTML on the right (filters...)
+   * }
+   */
+  function calendar({ id, weekStart, items, toolbar = '' }) {
+    const days = [0, 1, 2, 3, 4, 5].map((i) => Utils.addDays(weekStart, i));
+    const today = Utils.today();
+    const month = (d, withYear) => Utils.formatDate(d, withYear ? { month: 'long', year: 'numeric' } : { month: 'long' });
+    const first = days[0];
+    const last = days[5];
+    const sameMonth = first.slice(0, 7) === last.slice(0, 7);
+    const sameYear = first.slice(0, 4) === last.slice(0, 4);
+    const title = sameMonth ? month(first, true) : `${month(first, !sameYear)} – ${month(last, true)}`;
+    const range = `${Utils.formatDate(first, { month: 'short', day: 'numeric' })} – ${Utils.formatDate(last, { month: 'short', day: 'numeric' })}`;
+    const isThisWeek = Utils.startOfWeek(today) === weekStart;
+    return `
+      <section class="card cal" id="${id}">
+        <div class="cal-head">
+          <div><h2 class="cal-title">${esc(title)}</h2><div class="muted small">${esc(range)}</div></div>
+          <div class="cal-tools">
+            ${toolbar}
+            <div class="cal-nav">
+              <button type="button" class="icon-btn" data-cal="-7" aria-label="${esc(t('admin.prevWeek'))}">‹</button>
+              <button type="button" class="btn btn-outline btn-sm" data-cal="0" ${isThisWeek ? 'disabled' : ''}>${esc(t('admin.thisWeek'))}</button>
+              <button type="button" class="icon-btn" data-cal="7" aria-label="${esc(t('admin.nextWeek'))}">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="week-wrap"><div class="week">
+          ${days.map((d) => {
+            const list = items.filter((x) => x.date === d);
+            return `<div class="week-col ${d === today ? 'is-today' : ''}">
+              <div class="day-head"><span class="day-name">${esc(Utils.formatDate(d, { weekday: 'short' }))}</span><span class="day-num">${Utils.dayNumber(d)}</span></div>
+              ${list.map((x) => x.html).join('') || '<span class="muted small day-empty">—</span>'}
+            </div>`;
+          }).join('')}
+        </div></div>
+      </section>`;
+  }
+  /** onChange(newWeekStart) is called when the user moves to another week. */
+  function mountCalendar(root, id, weekStart, onChange) {
+    const el = root.querySelector('#' + id);
+    if (!el) return;
+    el.querySelectorAll('[data-cal]').forEach((b) => b.addEventListener('click', () => {
+      const step = +b.dataset.cal;
+      onChange(step ? Utils.addDays(weekStart, step) : Utils.startOfWeek(Utils.today()));
+    }));
+  }
+
   // ---------- Floating "+" button ----------
   /** actions = [{ label, icon?, run() }]. One action: the button runs it.
       Several actions: the button opens a small menu (speed dial). */
@@ -180,5 +234,5 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
 })();

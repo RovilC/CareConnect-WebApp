@@ -189,6 +189,6 @@ function buildSeedInquiries() {
       message: 'How much is one ABA session, and do you have package rates?', status: 'replied', createdAt: ago(50),
       reply: 'Hi Liza! Thank you for reaching out. We will send our rate sheet by email. You are also welcome to visit Monday to Saturday.', repliedAt: ago(30) },
     { id: 'q4', name: 'Grace Villanueva', email: 'grace.v@example.com', phone: '', childAge: '2 years old', topic: 'enrollment',
-      message: 'Is there still a slot in the Playgroup Class this month?', status: 'closed', createdAt: ago(140) }
+      message: 'Is there still a slot in the Playgroup Class this month?', status: 'read', createdAt: ago(140) }
   ];
 }

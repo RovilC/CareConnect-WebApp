@@ -7,7 +7,7 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v3';
+const CACHE_VERSION = 'careconnect-v4';
 const APP_FILES = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const APP_FILES = [
   './js/views/admin.js',
   './js/app.js',
   './assets/img/logo.jpg',
+  './assets/icons/favicon-32.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/apple-touch-icon.png'

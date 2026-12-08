@@ -41,55 +41,92 @@ const ParentViews = (() => {
     render(user) {
       const child = selectedChild(user);
       if (!child) return `<div class="card empty">${esc(t('parent.noChildren'))}</div>`;
-      const next = Store.sessions.upcomingOfChild(child.id)[0];
+      const today = Utils.today();
+      const upcoming = Store.sessions.upcomingOfChild(child.id);
+      const next = upcoming[0];
       const summary = Store.notes.latestApprovedForChild(child.id);
-      const in7Days = Utils.addDays(Utils.today(), 7);
-      const thisWeek = Store.sessions.upcomingOfChild(child.id).filter((s) => s.date <= in7Days && s.status !== 'cancel_requested').length;
+      const in7Days = Utils.addDays(today, 7);
+      const thisWeek = upcoming.filter((s) => s.date <= in7Days && s.status !== 'cancel_requested').length;
+      const attended = Store.sessions.ofChild(child.id).filter((s) => s.status === 'completed' && s.date.slice(0, 7) === today.slice(0, 7)).length;
       const news = Store.announcements.all().slice(0, 4);
+      const kids = Store.children.ofParent(user.id);
+      const therapists = [...new Set(Store.sessions.ofChild(child.id).map((s) => s.therapistId))].map(therapistName).filter(Boolean);
+      const weekStart = Utils.startOfWeek(today);
+      const days = [0, 1, 2, 3, 4, 5].map((i) => Utils.addDays(weekStart, i));
+      const weekSessions = Store.sessions.ofChild(child.id).filter((s) => !['cancelled', 'declined'].includes(s.status));
+
+      const action = (id, icon, label, href) => href
+        ? `<a class="qa-btn" href="${href}">${UI.icon(icon, 22)}<span>${esc(label)}</span></a>`
+        : `<button type="button" class="qa-btn" id="${id}">${UI.icon(icon, 22)}<span>${esc(label)}</span></button>`;
 
       return `
-        ${childSwitcher(user)}
-        <div class="page-head">
-          <div><h1>${esc(greeting())}, ${esc(user.name.split(' ')[0])}</h1>
-          <p class="muted">${esc(Store.children.fullName(child))} · ${esc(t('common.age', { n: Utils.ageFromBirthday(child.birthday) }))}</p></div>
-          <div class="row">${child.programs.map(UI.programBadge).join('')}</div>
-        </div>
+        <div class="ph">
+          <aside class="card ph-profile">
+            <div class="ph-avatar">${esc(child.firstName[0])}</div>
+            <h2 class="ph-name">${esc(Store.children.fullName(child))}</h2>
+            <p class="muted small">${esc(t('common.age', { n: Utils.ageFromBirthday(child.birthday) }))}</p>
+            ${kids.length > 1 ? `<div class="pills ph-kids" role="group" aria-label="${esc(t('parent.chooseChild'))}">
+              ${kids.map((c) => `<button type="button" class="pill" data-child="${c.id}" aria-pressed="${c.id === child.id}">${esc(c.firstName)}</button>`).join('')}</div>` : ''}
+            <div class="ph-programs">${child.programs.map(UI.programBadge).join('')}</div>
+            ${therapists.length ? `<p class="small muted ph-ther">${esc(t('parent.therapists'))}: ${esc(therapists.join(', '))}</p>` : ''}
+            <div class="qa">
+              ${action('qa-request', 'calendar', t('parent.qaRequest'))}
+              ${action('', 'spark', t('parent.qaAsk'), '#/parent/assistant')}
+              ${action('', 'star', t('nav.feedback'), '#/parent/feedback')}
+              ${next ? action('add-cal', 'download', t('parent.qaCalendar')) : action('', 'calendar', t('nav.schedule'), '#/parent/schedule')}
+            </div>
+          </aside>
 
-        <div class="grid">
-          <div class="card card-dark stack-sm">
-            <div class="label">${esc(t('parent.nextSession'))}</div>
-            ${next ? `
-              <div style="font-size:26px;font-weight:800">${esc(Utils.formatDate(next.date))} · ${esc(Utils.formatTime(next.start))}</div>
-              <div>${esc(UI.programName(next.program))}<br>${esc(t('parent.with', { name: therapistName(next.therapistId) }))}</div>
-              <div class="btn-row">
-                <button class="btn" style="background:#fff;color:var(--green-900);border-color:#fff" id="add-cal">${UI.icon('download', 18)} ${esc(t('parent.addCalendar'))}</button>
-                <a class="btn" style="background:var(--green-500);border-color:var(--green-500)" href="#/parent/schedule">${esc(t('parent.manageSessions'))}</a>
-              </div>` : `<p>${esc(t('parent.noUpcoming'))}</p><div><a class="btn" style="background:var(--green-500);border-color:var(--green-500)" href="#/parent/schedule">${esc(t('parent.requestSession'))}</a></div>`}
-          </div>
+          <div class="ph-main">
+            <div><h1>${esc(greeting())}, ${esc(user.name.split(' ')[0])}</h1><p class="muted">${esc(Utils.formatLongDate(today))}</p></div>
 
-          <div class="card stack-sm">
-            <div class="spread"><h3>${esc(t('parent.progress'))}</h3>${UI.aiBadge(t('parent.approvedByTherapist'))}</div>
-            ${summary ? `<p style="line-height:1.65">${esc(summary.summary)}</p>
-              <p class="muted small">${esc(t('parent.summaryFrom', { name: therapistName(summary.therapistId) }))}</p>`
-              : `<p class="muted">${esc(t('parent.noSummary'))}</p>`}
-          </div>
-        </div>
+            <div class="ph-stats">
+              <a class="card card-dark ph-next" href="#/parent/schedule">
+                <div class="label">${esc(t('parent.nextSession'))}</div>
+                ${next ? `<div class="ph-next-when">${esc(Utils.formatDate(next.date, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${esc(Utils.formatTime(next.start))}</div>
+                  <div class="small" style="color:#CFE3C1">${esc(next.program)} · ${esc(t('parent.with', { name: therapistName(next.therapistId) }))}</div>`
+                  : `<div class="small" style="color:#CFE3C1;margin-top:6px">${esc(t('parent.noUpcoming'))}</div>`}
+              </a>
+              <div class="card"><div class="label">${esc(t('parent.sessionsThisWeek'))}</div><div class="kpi-value">${thisWeek}</div></div>
+              <div class="card"><div class="label">${esc(t('parent.attendedMonth'))}</div><div class="kpi-value">${attended}</div></div>
+            </div>
 
-        <div class="grid">
-          <div class="card">
-            <div class="label">${esc(t('parent.sessionsThisWeek'))}</div>
-            <div class="kpi-value">${thisWeek}</div>
-          </div>
-          <div class="card">
-            <h3 style="margin-bottom:6px">${esc(t('parent.updates'))}</h3>
-            ${news.length ? news.map((a) => `<div class="list-item"><div><strong>${esc(I18n.pick(a.title))}</strong>
-              <div class="muted small">${esc(Utils.formatDate(a.date))}</div></div></div>`).join('') : `<p class="muted">${esc(t('parent.noUpdates'))}</p>`}
+            <section class="card">
+              <div class="spread" style="margin-bottom:12px">
+                <h3>${esc(Utils.formatDate(today, { month: 'long', year: 'numeric' }))} · ${esc(t('parent.thisWeek'))}</h3>
+                <a class="small" href="#/parent/schedule" id="open-cal">${esc(t('parent.openCalendar'))} →</a>
+              </div>
+              <div class="ph-strip">
+                ${days.map((d) => `<div class="ph-day ${d === today ? 'is-today' : ''}">
+                  <span class="day-name">${esc(Utils.formatDate(d, { weekday: 'short' }))}</span><span class="ph-day-num">${Utils.dayNumber(d)}</span>
+                  ${weekSessions.filter((s) => s.date === d).map((s) => `<span class="ph-ev prog-${s.program} ${['requested', 'cancel_requested'].includes(s.status) ? 'is-pending' : ''}">${esc(Utils.formatTime(s.start))} ${esc(s.program)}</span>`).join('')}
+                </div>`).join('')}
+              </div>
+            </section>
+
+            <div class="ph-row">
+              <section class="card stack-sm">
+                <div class="spread"><h3>${esc(t('parent.progress'))}</h3>${UI.aiBadge(t('parent.approvedByTherapist'))}</div>
+                ${summary ? `<p style="line-height:1.65">${esc(summary.summary)}</p>
+                  <p class="muted small">${esc(t('parent.summaryFrom', { name: therapistName(summary.therapistId) }))}</p>`
+                  : `<p class="muted">${esc(t('parent.noSummary'))}</p>`}
+              </section>
+              <section class="card">
+                <h3 style="margin-bottom:6px">${esc(t('parent.updates'))}</h3>
+                ${news.length ? news.map((a) => `<div class="list-item"><div><strong>${esc(I18n.pick(a.title))}</strong>
+                  <div class="muted small">${esc(Utils.formatDate(a.date))}</div></div></div>`).join('') : `<p class="muted">${esc(t('parent.noUpdates'))}</p>`}
+              </section>
+            </div>
           </div>
         </div>`;
     },
     fab: (user) => (selectedChild(user) ? [{ label: t('parent.requestSession'), run: () => { sessionStorage.setItem('cc-open-request', '1'); App.go('parent', 'schedule'); } }] : null),
     mount(el, user) {
       mountChildSwitcher(el);
+      const req = el.querySelector('#qa-request');
+      if (req) req.addEventListener('click', () => { sessionStorage.setItem('cc-open-request', '1'); App.go('parent', 'schedule'); });
+      const openCal = el.querySelector('#open-cal');
+      if (openCal) openCal.addEventListener('click', () => { scheduleView = 'calendar'; localStorage.setItem('cc-parent-view', 'calendar'); });
       const btn = el.querySelector('#add-cal');
       if (btn) btn.addEventListener('click', () => {
         const child = selectedChild(user);
@@ -104,6 +141,8 @@ const ParentViews = (() => {
   };
 
   /* ================= SCHEDULE ================= */
+  let scheduleView = localStorage.getItem('cc-parent-view') || 'list';
+  let calWeek = null;
   const schedule = {
     render(user) {
       const child = selectedChild(user);
@@ -129,11 +168,35 @@ const ParentViews = (() => {
         </div>`;
       };
 
-      return `
+      const toggle = `<div class="view-toggle" role="group" aria-label="${esc(t('view.label'))}">
+          <button type="button" data-view="list" aria-pressed="${scheduleView === 'list'}">${UI.icon('note', 16)} ${esc(t('view.list'))}</button>
+          <button type="button" data-view="calendar" aria-pressed="${scheduleView === 'calendar'}">${UI.icon('calendar', 16)} ${esc(t('view.calendar'))}</button>
+        </div>`;
+      const head = `
         ${childSwitcher(user)}
         <div class="page-head">
           <h1>${esc(t('parent.scheduleOf', { name: child.firstName }))}</h1>
-        </div>
+          ${toggle}
+        </div>`;
+
+      if (scheduleView === 'calendar') {
+        if (!calWeek) calWeek = Utils.startOfWeek(Utils.today());
+        const items = Store.sessions.ofChild(child.id).filter((s) => s.status !== 'declined').map((s) => {
+          const canCancel = upcoming.includes(s) && s.status === 'confirmed' && Utils.hoursUntil(s.date, s.start) >= CENTER.cancelCutoffHours;
+          return {
+            date: s.date,
+            html: `<div class="cal-chip prog-${s.program} ${['requested', 'cancel_requested'].includes(s.status) ? 'is-pending' : ''} ${s.status === 'cancelled' ? 'is-off' : ''}">
+              <strong>${esc(Utils.formatRange(s.start, s.end))}</strong>${esc(s.program)} · ${esc(therapistName(s.therapistId))}
+              <div style="margin-top:6px">${UI.statusBadge(s.status)}</div>
+              ${canCancel ? `<button type="button" class="btn btn-danger btn-sm" style="margin-top:6px;min-height:30px" data-cancel="${s.id}">${esc(t('parent.cancel'))}</button>` : ''}
+            </div>`
+          };
+        });
+        return `${head}${UI.calendar({ id: 'parent-cal', weekStart: calWeek, items })}`;
+      }
+
+      return `
+        ${head}
         <div class="stack-sm">
           <h3>${esc(t('parent.upcoming'))}</h3>
           ${upcoming.length ? upcoming.map((s) => sessionRow(s, false)).join('') : `<div class="card empty">${esc(t('parent.noUpcoming'))}</div>`}
@@ -151,6 +214,12 @@ const ParentViews = (() => {
         sessionStorage.removeItem('cc-open-request');
         requestSession(user, child);
       }
+      el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+        scheduleView = b.dataset.view;
+        localStorage.setItem('cc-parent-view', scheduleView);
+        App.render();
+      }));
+      UI.mountCalendar(el, 'parent-cal', calWeek, (w) => { calWeek = w; App.render(); });
       el.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => cancelSession(user, child, Store.sessions.get(b.dataset.cancel))));
     }
   };
@@ -270,21 +339,42 @@ const ParentViews = (() => {
 
   const assistant = {
     render(user) {
-      const kids = Store.children.ofParent(user.id).map((c) => c.firstName);
+      const kids = Store.children.ofParent(user.id);
+      const names = kids.map((c) => c.firstName);
       return `
-        <div class="page-head"><div class="row"><h1>${esc(t('chat.title'))}</h1>${UI.aiBadge()}</div></div>
-        <div class="card stack-sm" style="max-width:820px">
-          <div class="chat" id="chat" aria-live="polite">
-            <div class="bubble bot">${esc(t('chat.greeting', { name: user.name.split(' ')[0], kids: kids.join(' & ') }))}</div>
-            ${chatHistory.map((m) => `<div class="bubble ${m.from}">${esc(m.text)}</div>`).join('')}
-          </div>
-          <div class="btn-row">${SUGGESTED.map((k) => `<button type="button" class="btn btn-outline btn-sm" data-ask="${esc(t(k, { name: kids[0] || '' }))}">${esc(t(k, { name: kids[0] || '' }))}</button>`).join('')}</div>
-          <form class="chat-input" id="chat-form">
-            <label for="chat-msg" class="sr-only">${esc(t('chat.placeholder'))}</label>
-            <input class="input" id="chat-msg" name="msg" autocomplete="off" placeholder="${esc(t('chat.placeholder'))}">
-            <button class="btn" type="submit" aria-label="${esc(t('chat.send'))}">${UI.icon('send', 18)}</button>
-          </form>
-          <p class="muted small">${esc(t('chat.disclaimer'))}</p>
+        <div class="ai-page">
+          <section class="card ai-chat">
+            <div class="ai-chat-head">
+              <span class="ai-avatar">${UI.icon('spark', 22)}</span>
+              <div><h1 class="ai-title">${esc(t('chat.title'))}</h1><div class="muted small">${esc(t('chat.subtitle'))}</div></div>
+              ${UI.aiBadge()}
+            </div>
+            <div class="chat" id="chat" aria-live="polite">
+              <div class="bubble bot">${esc(t('chat.greeting', { name: user.name.split(' ')[0], kids: names.join(' & ') }))}</div>
+              ${chatHistory.map((m) => `<div class="bubble ${m.from}">${esc(m.text)}</div>`).join('')}
+            </div>
+            <div class="ai-suggest">${SUGGESTED.map((k) => `<button type="button" class="ai-chip" data-ask="${esc(t(k, { name: names[0] || '' }))}">${esc(t(k, { name: names[0] || '' }))}</button>`).join('')}</div>
+            <form class="chat-input" id="chat-form">
+              <label for="chat-msg" class="sr-only">${esc(t('chat.placeholder'))}</label>
+              <input class="input" id="chat-msg" name="msg" autocomplete="off" placeholder="${esc(t('chat.placeholder'))}">
+              <button class="btn" type="submit" aria-label="${esc(t('chat.send'))}">${UI.icon('send', 18)}</button>
+            </form>
+          </section>
+          <aside class="ai-side">
+            <div class="card stack-sm">
+              <h3>${esc(t('chat.knows'))}</h3>
+              ${kids.map((c) => {
+                const next = Store.sessions.upcomingOfChild(c.id)[0];
+                return `<div class="ai-kid"><span class="avatar">${esc(Utils.initials(Store.children.fullName(c)))}</span><div>
+                  <strong>${esc(c.firstName)}</strong><div class="muted small">${next ? esc(`${t('parent.nextSession')}: ${Utils.formatDate(next.date)} · ${Utils.formatTime(next.start)}`) : esc(t('parent.noUpcoming'))}</div></div></div>`;
+              }).join('')}
+            </div>
+            <div class="card stack-sm">
+              <h3>${esc(t('chat.canHelp'))}</h3>
+              <ul class="ai-list">${['chat.help1', 'chat.help2', 'chat.help3'].map((k) => `<li>${UI.icon('check', 16)} ${esc(t(k))}</li>`).join('')}</ul>
+              <p class="muted small">${esc(t('chat.disclaimer'))}</p>
+            </div>
+          </aside>
         </div>`;
     },
     mount(el, user) {
@@ -320,26 +410,33 @@ const ParentViews = (() => {
     render(user) {
       const mine = Store.feedback.all().filter((f) => f.parentId === user.id);
       return `
-        <div class="page-head"><h1>${esc(t('feedback.title'))}</h1></div>
-        <form class="card stack" id="fb-form" style="max-width:720px" novalidate>
-          <div class="field">
-            <span class="label" id="rate-label">${esc(t('feedback.rate'))}</span>
-            <div class="stars" role="radiogroup" aria-labelledby="rate-label">
-              ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-btn" data-star="${n}" role="radio" aria-checked="${n === rating}" aria-label="${esc(t('feedback.stars', { n }))}">
-                <svg width="32" height="32" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="${n <= rating ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
-              </button>`).join('')}
+        <div class="page-head"><div><h1>${esc(t('feedback.title'))}</h1><p class="muted">${esc(t('feedback.intro'))}</p></div></div>
+        <div class="fb-page">
+          <form class="card stack" id="fb-form" novalidate>
+            <div class="field">
+              <span class="label" id="rate-label">${esc(t('feedback.rate'))}</span>
+              <div class="stars" role="radiogroup" aria-labelledby="rate-label">
+                ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-btn" data-star="${n}" role="radio" aria-checked="${n === rating}" aria-label="${esc(t('feedback.stars', { n }))}">
+                  <svg width="40" height="40" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="${n <= rating ? 'currentColor' : 'none'}" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+                </button>`).join('')}
+              </div>
             </div>
-          </div>
-          <div class="field"><label class="label" for="fb-topic">${esc(t('feedback.topic'))}</label>
-            <select class="input" id="fb-topic" name="topic">${TOPICS.map((k) => `<option value="${k}">${esc(t('topic.' + k))}</option>`).join('')}</select></div>
-          <div class="field"><label class="label" for="fb-msg">${esc(t('feedback.message'))}</label>
-            <textarea class="input" id="fb-msg" name="message" placeholder="${esc(t('feedback.placeholder'))}"></textarea></div>
-          <label class="check"><input type="checkbox" name="anonymous"> ${esc(t('feedback.anonymous'))}</label>
-          <div><button class="btn" type="submit">${esc(t('feedback.submit'))}</button></div>
-        </form>
-        ${mine.length ? `<div class="card" style="max-width:720px"><h3 style="margin-bottom:6px">${esc(t('feedback.yours'))}</h3>
-          ${mine.map((f) => `<div class="list-item"><div><strong>${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</strong> · ${esc(t('topic.' + f.topic))}
-            <div>${esc(f.message)}</div><div class="muted small">${esc(Utils.timeAgo(f.createdAt))}</div></div></div>`).join('')}</div>` : ''}`;
+            <fieldset class="field fb-topics"><legend class="label">${esc(t('feedback.topic'))}</legend>
+              <div class="lp-chips">${TOPICS.map((k, i) => `<label class="lp-chip"><input type="radio" name="topic" value="${k}" ${i === 0 ? 'checked' : ''}><span>${esc(t('topic.' + k))}</span></label>`).join('')}</div></fieldset>
+            <div class="field"><label class="label" for="fb-msg">${esc(t('feedback.message'))}</label>
+              <textarea class="input" id="fb-msg" name="message" style="min-height:180px" placeholder="${esc(t('feedback.placeholder'))}"></textarea></div>
+            <div class="spread">
+              <label class="check"><input type="checkbox" name="anonymous"> ${esc(t('feedback.anonymous'))}</label>
+              <button class="btn" type="submit">${UI.icon('send', 18)} ${esc(t('feedback.submit'))}</button>
+            </div>
+          </form>
+          <aside class="card fb-history">
+            <h3 style="margin-bottom:6px">${esc(t('feedback.yours'))}</h3>
+            ${mine.length ? mine.map((f) => `<div class="list-item" style="display:block"><div class="spread"><strong class="fb-stars">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</strong><span class="badge badge-grey">${esc(t('topic.' + f.topic))}</span></div>
+              <p style="margin-top:6px">${esc(f.message)}</p><div class="muted small">${esc(Utils.timeAgo(f.createdAt))}</div></div>`).join('')
+              : `<p class="empty">${esc(t('feedback.none'))}</p>`}
+          </aside>
+        </div>`;
     },
     mount(el, user) {
       const form = el.querySelector('#fb-form');

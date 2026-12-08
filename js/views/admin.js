@@ -128,44 +128,23 @@ const AdminViews = (() => {
   const schedule = {
     render() {
       if (!weekStart) weekStart = Utils.startOfWeek(Utils.today());
-      const days = [0, 1, 2, 3, 4, 5].map((i) => Utils.addDays(weekStart, i));
-      const today = Utils.today();
-      const visible = (s) => !['cancelled', 'declined'].includes(s.status) && (therapistFilter === 'all' || s.therapistId === therapistFilter);
-
+      const visible = (x) => !['cancelled', 'declined'].includes(x.status) && (therapistFilter === 'all' || x.therapistId === therapistFilter);
+      const items = Store.sessions.all().filter(visible).map((x) => ({
+        date: x.date,
+        html: `<button type="button" class="cal-chip prog-${x.program} ${x.status === 'requested' || x.status === 'cancel_requested' ? 'is-pending' : ''}" data-session="${x.id}">
+          <strong>${esc(Utils.formatTime(x.start))}</strong>${esc(childName(x.childId))}<br><span class="small">${esc(userName(x.therapistId))}</span></button>`
+      }));
+      const filter = `<label class="sr-only" for="th-filter">${esc(t('admin.therapist'))}</label>
+        <select class="input" id="th-filter" style="min-height:40px;width:auto"><option value="all">${esc(t('admin.allTherapists'))}</option>
+          ${Store.users.therapists().map((th) => `<option value="${th.id}" ${th.id === therapistFilter ? 'selected' : ''}>${esc(th.name)}</option>`).join('')}</select>`;
       return `
-        <div class="page-head">
-          <h1>${esc(t('nav.schedule'))}</h1>
-        </div>
-        <div class="spread">
-          <div class="btn-row">
-            <button class="btn btn-outline btn-sm" id="prev-week" aria-label="${esc(t('admin.prevWeek'))}">‹</button>
-            <strong>${esc(Utils.formatDate(days[0], { month: 'short', day: 'numeric' }))} – ${esc(Utils.formatDate(days[5], { month: 'short', day: 'numeric', year: 'numeric' }))}</strong>
-            <button class="btn btn-outline btn-sm" id="next-week" aria-label="${esc(t('admin.nextWeek'))}">›</button>
-            <button class="btn btn-ghost btn-sm" id="this-week">${esc(t('admin.thisWeek'))}</button>
-          </div>
-          <div class="field" style="min-width:220px"><label class="sr-only" for="th-filter">${esc(t('admin.therapist'))}</label>
-            <select class="input" id="th-filter"><option value="all">${esc(t('admin.allTherapists'))}</option>
-              ${Store.users.therapists().map((th) => `<option value="${th.id}" ${th.id === therapistFilter ? 'selected' : ''}>${esc(th.name)}</option>`).join('')}</select></div>
-        </div>
+        <div class="page-head"><h1>${esc(t('nav.schedule'))}</h1></div>
         <div class="row">${PROGRAMS.map((p) => UI.programBadge(p.code)).join('')}<span class="badge badge-grey" style="outline:2px dashed #999;outline-offset:-2px">${esc(t('status.requested'))}</span></div>
-        <div class="card week-wrap" style="padding:16px">
-          <div class="week">
-            ${days.map((d) => `
-              <div class="week-col">
-                <div class="label ${d === today ? 'today' : ''}">${esc(Utils.formatDate(d, { weekday: 'short', day: 'numeric' }))}</div>
-                ${Store.sessions.all().filter((s) => s.date === d && visible(s)).map((s) => `
-                  <button type="button" class="chip prog-${s.program} ${s.status === 'requested' || s.status === 'cancel_requested' ? 'is-pending' : ''}" data-session="${s.id}" style="border:0;text-align:left;cursor:pointer;font:inherit;font-size:13px">
-                    <strong>${esc(Utils.formatTime(s.start))}</strong>${esc(childName(s.childId))}<br><span class="small">${esc(userName(s.therapistId))}</span>
-                  </button>`).join('') || `<span class="muted small">—</span>`}
-              </div>`).join('')}
-          </div>
-        </div>`;
+        ${UI.calendar({ id: 'admin-cal', weekStart, items, toolbar: filter })}`;
     },
     fab: () => [{ label: t('admin.createSchedule'), run: () => createSchedule() }],
     mount(el) {
-      el.querySelector('#prev-week').addEventListener('click', () => { weekStart = Utils.addDays(weekStart, -7); App.render(); });
-      el.querySelector('#next-week').addEventListener('click', () => { weekStart = Utils.addDays(weekStart, 7); App.render(); });
-      el.querySelector('#this-week').addEventListener('click', () => { weekStart = null; App.render(); });
+      UI.mountCalendar(el, 'admin-cal', weekStart, (w) => { weekStart = w; App.render(); });
       el.querySelector('#th-filter').addEventListener('change', (e) => { therapistFilter = e.target.value; App.render(); });
       el.querySelectorAll('[data-session]').forEach((b) => b.addEventListener('click', () => sessionDetails(Store.sessions.get(b.dataset.session))));
     }
@@ -590,7 +569,7 @@ const AdminViews = (() => {
 
   /* ================= INQUIRIES (from the public landing page) ================= */
   let inquiryFilter = 'new';
-  const INQ_STATUSES = ['new', 'replied', 'closed'];
+  const INQ_STATUSES = ['new', 'read', 'replied'];
   const inqBadge = (st) => `<span class="badge ${st === 'new' ? 'badge-orange' : st === 'replied' ? 'badge-green' : 'badge-grey'}">${esc(t('inq.status.' + st))}</span>`;
 
   const inquiries = {
@@ -604,7 +583,7 @@ const AdminViews = (() => {
           ${[...INQ_STATUSES, 'all'].map((st) => `<button class="tab" role="tab" data-inqtab="${st}" aria-selected="${inquiryFilter === st}">${esc(t(st === 'all' ? 'inq.all' : 'inq.status.' + st))} (${st === 'all' ? all.length : count(st)})</button>`).join('')}
         </div>
         ${list.length ? `<div class="stack-sm">${list.map((q) => `
-          <div class="card inq-card">
+          <div class="card inq-card ${q.status === 'new' ? 'is-new' : ''}">
             <div class="spread">
               <div class="row"><strong>${esc(q.name)}</strong>${inqBadge(q.status)}<span class="badge badge-blue">${esc(t('inq.topic.' + q.topic))}</span></div>
               <span class="muted small">${esc(Utils.timeAgo(q.createdAt))}</span>
@@ -617,16 +596,16 @@ const AdminViews = (() => {
             </div>
             ${q.reply ? `<div class="inq-reply"><strong>${esc(t('inq.yourReply'))}</strong><p>${esc(q.reply)}</p></div>` : ''}
             <div class="btn-row" style="margin-top:12px">
-              ${q.status !== 'closed' ? `<button class="btn btn-sm" data-reply="${q.id}">${UI.icon('send', 16)} ${esc(t(q.reply ? 'inq.replyAgain' : 'inq.reply'))}</button>` : ''}
-              ${q.status !== 'closed' ? `<button class="btn btn-outline btn-sm" data-close-inq="${q.id}">${esc(t('inq.markClosed'))}</button>`
-                : `<button class="btn btn-ghost btn-sm" data-reopen="${q.id}">${esc(t('inq.reopen'))}</button>`}
+              <button class="btn btn-sm" data-reply="${q.id}">${UI.icon('send', 16)} ${esc(t(q.reply ? 'inq.replyAgain' : 'inq.reply'))}</button>
+              ${q.status === 'new' ? `<button class="btn btn-outline btn-sm" data-read="${q.id}">${UI.icon('check', 16)} ${esc(t('inq.markRead'))}</button>` : ''}
+              ${q.status === 'read' ? `<button class="btn btn-ghost btn-sm" data-unread="${q.id}">${esc(t('inq.markUnread'))}</button>` : ''}
             </div>
           </div>`).join('')}</div>` : `<div class="card empty">${esc(t('inq.empty'))}</div>`}`;
     },
     mount(el) {
       el.querySelectorAll('[data-inqtab]').forEach((b) => b.addEventListener('click', () => { inquiryFilter = b.dataset.inqtab; App.render(); }));
-      el.querySelectorAll('[data-close-inq]').forEach((b) => b.addEventListener('click', () => { Store.inquiries.update(b.dataset.closeInq, { status: 'closed' }); App.render(); }));
-      el.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', () => { Store.inquiries.update(b.dataset.reopen, { status: 'new' }); App.render(); }));
+      el.querySelectorAll('[data-read]').forEach((b) => b.addEventListener('click', () => { Store.inquiries.update(b.dataset.read, { status: 'read' }); App.render(); }));
+      el.querySelectorAll('[data-unread]').forEach((b) => b.addEventListener('click', () => { Store.inquiries.update(b.dataset.unread, { status: 'new' }); App.render(); }));
       el.querySelectorAll('[data-reply]').forEach((b) => b.addEventListener('click', () => replyInquiry(Store.inquiries.get(b.dataset.reply))));
     }
   };

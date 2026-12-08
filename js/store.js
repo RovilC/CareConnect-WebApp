@@ -28,6 +28,8 @@ const Store = (() => {
     }
     // Added after v1: older saved data has no inquiries yet.
     if (!db.inquiries) { db.inquiries = buildSeedInquiries(); save(); }
+    // "Closed" was renamed to "Read".
+    db.inquiries.forEach((q) => { if (q.status === 'closed') q.status = 'read'; });
   }
 
   function save() {

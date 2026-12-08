@@ -27,17 +27,15 @@ const TherapistViews = (() => {
     App.go('therapist', 'notes');
   }
 
-  /** The floating "+" on Today and My children: opens notes for the next session that needs them. */
-  function addNoteAction(user) {
-    return {
-      label: t('therapist.addNote'),
-      run: () => {
-        const next = needingNotes(user)[0];
-        if (next) openNotes(next.id);
-        else App.go('therapist', 'notes');
-      }
-    };
+  /** Summary card that shows a short list of what it counts on hover (or tap/focus on phones). */
+  function kpiCard(label, value, rows, emptyText) {
+    return `<div class="card kpi-peek" tabindex="0">
+      <div class="label">${esc(label)}</div><div class="kpi-value">${value}</div>
+      <div class="peek" role="tooltip">${rows.length ? rows.join('') : `<span class="muted small">${esc(emptyText)}</span>`}</div>
+    </div>`;
   }
+  const peekRow = (left, main, program) =>
+    `<div class="peek-row"><span class="peek-time">${esc(left)}</span><span class="peek-main">${esc(main)}</span>${program ? `<span class="badge prog-${program}">${esc(program)}</span>` : ''}</div>`;
 
   /* ================= TODAY ================= */
   const home = {
@@ -49,6 +47,9 @@ const TherapistViews = (() => {
       const weekCount = mine.filter((s) => s.date >= weekStart && s.date <= Utils.addDays(weekStart, 6) && !['cancelled', 'declined'].includes(s.status)).length;
       const due = needingNotes(user);
       const now = new Date();
+      const weekDays = [0, 1, 2, 3, 4, 5].map((i) => Utils.addDays(weekStart, i))
+        .map((d) => [d, mine.filter((s) => s.date === d && !['cancelled', 'declined'].includes(s.status)).length])
+        .filter(([, n]) => n > 0);
 
       const rowStatus = (s) => {
         if (Store.notes.forSession(s.id)) return `<span class="badge badge-grey">${esc(t('therapist.notesDone'))}</span>`;
@@ -60,9 +61,9 @@ const TherapistViews = (() => {
         <div class="page-head"><div><h1>${esc(t('therapist.hello', { name: user.name }))}</h1>
           <p class="muted">${esc(Utils.formatLongDate(today))}</p></div></div>
         <div class="grid-sm">
-          <div class="card"><div class="label">${esc(t('therapist.todayCount'))}</div><div class="kpi-value">${todays.length}</div></div>
-          <div class="card"><div class="label">${esc(t('therapist.weekCount'))}</div><div class="kpi-value">${weekCount}</div></div>
-          <div class="card"><div class="label">${esc(t('therapist.notesDue'))}</div><div class="kpi-value">${due.length}</div></div>
+          ${kpiCard(t('therapist.todayCount'), todays.length, todays.map((s) => peekRow(Utils.formatTime(s.start), childName(s.childId), s.program)), t('therapist.noToday'))}
+          ${kpiCard(t('therapist.weekCount'), weekCount, weekDays.map(([d, n]) => peekRow(Utils.formatDate(d, { weekday: 'short', day: 'numeric' }), t('therapist.nSessions', { n }), '')), t('therapist.noWeek'))}
+          ${kpiCard(t('therapist.notesDue'), due.length, due.slice(0, 5).map((s) => peekRow(Utils.formatDate(s.date, { month: 'short', day: 'numeric' }), childName(s.childId), s.program)), t('therapist.allNotesDone'))}
         </div>
         <div class="card">
           <h3 style="margin-bottom:6px">${esc(t('therapist.todaySessions'))}</h3>
@@ -79,7 +80,6 @@ const TherapistViews = (() => {
             <button class="btn btn-outline btn-sm" data-notes="${s.id}">${esc(t('therapist.writeNotes'))}</button></div>`).join('')}
         </div>` : ''}`;
     },
-    fab: (user) => [addNoteAction(user)],
     mount(el) {
       el.querySelectorAll('[data-notes]').forEach((b) => b.addEventListener('click', () => openNotes(b.dataset.notes)));
     }
@@ -99,24 +99,40 @@ const TherapistViews = (() => {
       const note = Store.notes.forSession(current.id);
       const status = note ? note.summaryStatus : 'none';
 
+      const child = Store.children.get(current.childId);
       return `
-        <div class="page-head"><h1>${esc(t('therapist.notesTitle'))}</h1></div>
-        <div class="card stack" style="max-width:860px">
-          <div class="field"><label class="label" for="n-session">${esc(t('therapist.session'))}</label>
-            <select class="input" id="n-session">
-              ${recent.map((s) => `<option value="${s.id}" ${s.id === current.id ? 'selected' : ''}>${Store.notes.forSession(s.id) ? '✓ ' : ''}${esc(sessionLabel(s))}</option>`).join('')}
-            </select></div>
-
-          <form id="note-form" class="stack-sm" novalidate>
-            <div class="field"><label class="label" for="n-text">${esc(t('therapist.yourNotes'))}</label>
-              <textarea class="input" id="n-text" name="text" style="min-height:140px" placeholder="${esc(t('therapist.notesPlaceholder'))}">${esc(note ? note.text : '')}</textarea></div>
-            <div class="btn-row">
-              <button class="btn btn-outline" type="submit">${esc(t('therapist.saveNotes'))}</button>
-              <button class="btn" type="button" id="gen-summary">${UI.icon('spark', 18)} ${esc(t('therapist.genSummary'))}</button>
+        <div class="notes-page">
+          <aside class="card notes-list">
+            <h2 class="notes-list-title">${esc(t('therapist.notesTitle'))}</h2>
+            <p class="muted small">${esc(t('therapist.pickSession'))}</p>
+            <div class="notes-items" role="list">
+              ${recent.map((s) => {
+                const done = !!Store.notes.forSession(s.id);
+                return `<button type="button" role="listitem" class="notes-item ${s.id === current.id ? 'active' : ''}" data-pick="${s.id}" ${s.id === current.id ? 'aria-current="true"' : ''}>
+                  <span class="notes-dot ${done ? 'done' : ''}">${done ? UI.icon('check', 14) : ''}</span>
+                  <span><strong>${esc(childName(s.childId))}</strong><span class="muted small" style="display:block">${esc(Utils.formatDate(s.date))} · ${esc(Utils.formatTime(s.start))} · ${esc(s.program)}</span></span>
+                </button>`;
+              }).join('')}
             </div>
-          </form>
+          </aside>
 
-          <div id="summary-area">
+          <section class="card notes-editor" data-session-id="${current.id}">
+            <div class="spread">
+              <div><h1 class="notes-child">${esc(Store.children.fullName(child))}</h1>
+                <div class="muted">${esc(Utils.formatLongDate(current.date))} · ${esc(Utils.formatRange(current.start, current.end))}</div></div>
+              ${UI.programBadge(current.program)}
+            </div>
+            <form id="note-form" class="notes-form" novalidate>
+              <div class="field notes-field"><label class="label" for="n-text">${esc(t('therapist.yourNotes'))}</label>
+                <textarea class="input" id="n-text" name="text" placeholder="${esc(t('therapist.notesPlaceholder'))}">${esc(note ? note.text : '')}</textarea></div>
+              <div class="btn-row">
+                <button class="btn btn-outline" type="submit">${esc(t('therapist.saveNotes'))}</button>
+                <button class="btn" type="button" id="gen-summary">${UI.icon('spark', 18)} ${esc(t('therapist.genSummary'))}</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card notes-summary" id="summary-area">
             ${status === 'draft' ? summaryEditor(note.summary) : ''}
             ${status === 'approved' ? `
               <div class="card card-success stack-sm">
@@ -124,19 +140,20 @@ const TherapistViews = (() => {
                 <p>${esc(note.summary)}</p>
                 <div><button class="btn btn-outline btn-sm" id="edit-approved">${esc(t('common.edit'))}</button></div>
               </div>` : ''}
-          </div>
+            ${status === 'none' ? `<div class="notes-empty">${UI.icon('spark', 28)}<h3>${esc(t('therapist.summaryEmptyTitle'))}</h3><p class="muted">${esc(t('therapist.summaryEmpty'))}</p></div>` : ''}
+          </section>
         </div>`;
     },
 
     mount(el, user) {
-      const select = el.querySelector('#n-session');
-      if (!select) return;
-      const sessionId = select.value;
+      const editor = el.querySelector('.notes-editor');
+      if (!editor) return;
+      const sessionId = editor.dataset.sessionId;
       const session = Store.sessions.get(sessionId);
       const form = el.querySelector('#note-form');
       const area = el.querySelector('#summary-area');
 
-      select.addEventListener('change', () => { sessionStorage.setItem('cc-note-session', select.value); App.render(); });
+      el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { sessionStorage.setItem('cc-note-session', b.dataset.pick); App.render(); }));
 
       const saveNote = (extra = {}) => {
         const existing = Store.notes.forSession(sessionId);
@@ -214,12 +231,30 @@ const TherapistViews = (() => {
   }
 
   /* ================= MY CHILDREN ================= */
+  let childrenView = localStorage.getItem('cc-therapist-view') || 'cards';
+  let childWeek = null;
   const children = {
     render(user) {
       const kids = Store.children.ofTherapist(user.id);
-      return `
-        <div class="page-head"><h1>${esc(t('nav.myChildren'))}</h1></div>
-        ${kids.length ? `<div class="grid">${kids.map((c) => {
+      const toggle = `<div class="view-toggle" role="group" aria-label="${esc(t('view.label'))}">
+          <button type="button" data-view="cards" aria-pressed="${childrenView === 'cards'}">${UI.icon('users', 16)} ${esc(t('view.cards'))}</button>
+          <button type="button" data-view="calendar" aria-pressed="${childrenView === 'calendar'}">${UI.icon('calendar', 16)} ${esc(t('view.calendar'))}</button>
+        </div>`;
+      const head = `<div class="page-head"><h1>${esc(t('nav.myChildren'))}</h1>${toggle}</div>`;
+      if (!kids.length) return `${head}<div class="card empty">${esc(t('therapist.noChildren'))}</div>`;
+
+      if (childrenView === 'calendar') {
+        if (!childWeek) childWeek = Utils.startOfWeek(Utils.today());
+        const items = Store.sessions.ofTherapist(user.id).filter((s) => !['cancelled', 'declined'].includes(s.status)).map((s) => ({
+          date: s.date,
+          html: `<div class="cal-chip prog-${s.program} ${['requested', 'cancel_requested'].includes(s.status) ? 'is-pending' : ''}">
+            <strong>${esc(Utils.formatTime(s.start))}</strong>${esc(childName(s.childId))}<br><span class="small">${esc(UI.programName(s.program))}</span></div>`
+        }));
+        return `${head}${UI.calendar({ id: 'th-cal', weekStart: childWeek, items })}`;
+      }
+
+      return `${head}
+        <div class="grid">${kids.map((c) => {
           const next = Store.sessions.upcomingOfChild(c.id).find((s) => s.therapistId === user.id);
           const parent = Store.users.get(c.parentId) || {};
           const programs = [...new Set(Store.sessions.ofTherapist(user.id).filter((s) => s.childId === c.id).map((s) => s.program))];
@@ -229,9 +264,16 @@ const TherapistViews = (() => {
             <div class="small"><strong>${esc(t('therapist.next'))}:</strong> ${next ? esc(`${Utils.formatDate(next.date)} · ${Utils.formatTime(next.start)}`) : '—'}</div>
             <div class="small muted">${esc(t('therapist.parent'))}: ${esc(parent.name || '')} · ${esc(parent.phone || '')}</div>
           </div>`;
-        }).join('')}</div>` : `<div class="card empty">${esc(t('therapist.noChildren'))}</div>`}`;
+        }).join('')}</div>`;
     },
-    fab: (user) => [addNoteAction(user)]
+    mount(el) {
+      el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+        childrenView = b.dataset.view;
+        localStorage.setItem('cc-therapist-view', childrenView);
+        App.render();
+      }));
+      UI.mountCalendar(el, 'th-cal', childWeek, (w) => { childWeek = w; App.render(); });
+    }
   };
 
   return { home, notes, children };

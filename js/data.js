@@ -12,8 +12,13 @@
 
 const CENTER = {
   name: 'St. Jude Therapy Center',
-  address: 'St. Jude Therapy Center (sample address)',
+  // Contact details below are DUMMY placeholders. Replace with the real ones.
+  address: '123 Sample Street, Barangay Sample, Sample City',
   phone: '0917 000 0000',
+  landline: '(02) 8000 0000',
+  email: 'hello@stjudetherapy.example',
+  facebook: 'https://facebook.com/stjudetherapy.example',
+  founded: 2023,
   openTime: '08:00',
   closeTime: '17:00',
   openDays: [0, 1, 2, 3, 4, 5], // Monday (0) to Saturday (5)
@@ -170,4 +175,20 @@ function buildSeedData() {
   ];
 
   return { version: 1, users, children, sessions, notes, requests, feedback, announcements, notifications };
+}
+
+/** Sample inquiries from the public landing page (no account needed). */
+function buildSeedInquiries() {
+  const ago = (hours) => new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  return [
+    { id: 'q1', name: 'Carmela Reyes', email: 'carmela.reyes@example.com', phone: '0917 555 0101', childAge: '3 years old', topic: 'assessment',
+      message: 'Hello po! My son is 3 and still has very few words. When is your next available assessment schedule?', status: 'new', createdAt: ago(3) },
+    { id: 'q2', name: 'Paolo Mendoza', email: 'paolo.m@example.com', phone: '', childAge: '5 years old', topic: 'services',
+      message: 'Do you offer School Readiness on Saturdays? Our daughter starts kinder next June.', status: 'new', createdAt: ago(20) },
+    { id: 'q3', name: 'Liza Santos', email: 'liza.santos@example.com', phone: '0918 555 0123', childAge: '4 years old', topic: 'fees',
+      message: 'How much is one ABA session, and do you have package rates?', status: 'replied', createdAt: ago(50),
+      reply: 'Hi Liza! Thank you for reaching out. We will send our rate sheet by email. You are also welcome to visit Monday to Saturday.', repliedAt: ago(30) },
+    { id: 'q4', name: 'Grace Villanueva', email: 'grace.v@example.com', phone: '', childAge: '2 years old', topic: 'enrollment',
+      message: 'Is there still a slot in the Playgroup Class this month?', status: 'closed', createdAt: ago(140) }
+  ];
 }

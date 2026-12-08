@@ -87,6 +87,7 @@ const ParentViews = (() => {
           </div>
         </div>`;
     },
+    fab: (user) => (selectedChild(user) ? [{ label: t('parent.requestSession'), run: () => { sessionStorage.setItem('cc-open-request', '1'); App.go('parent', 'schedule'); } }] : null),
     mount(el, user) {
       mountChildSwitcher(el);
       const btn = el.querySelector('#add-cal');
@@ -132,7 +133,6 @@ const ParentViews = (() => {
         ${childSwitcher(user)}
         <div class="page-head">
           <h1>${esc(t('parent.scheduleOf', { name: child.firstName }))}</h1>
-          <button class="btn" id="request-btn">${UI.icon('plus', 18)} ${esc(t('parent.requestSession'))}</button>
         </div>
         <div class="stack-sm">
           <h3>${esc(t('parent.upcoming'))}</h3>
@@ -141,11 +141,16 @@ const ParentViews = (() => {
         ${past.length ? `<div class="stack-sm"><h3>${esc(t('parent.past'))}</h3>${past.map((s) => sessionRow(s, true)).join('')}</div>` : ''}`;
     },
 
+    fab: (user) => (selectedChild(user) ? [{ label: t('parent.requestSession'), run: () => requestSession(user, selectedChild(user)) }] : null),
+
     mount(el, user) {
       mountChildSwitcher(el);
       const child = selectedChild(user);
       if (!child) return;
-      el.querySelector('#request-btn').addEventListener('click', () => requestSession(user, child));
+      if (sessionStorage.getItem('cc-open-request')) {
+        sessionStorage.removeItem('cc-open-request');
+        requestSession(user, child);
+      }
       el.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => cancelSession(user, child, Store.sessions.get(b.dataset.cancel))));
     }
   };

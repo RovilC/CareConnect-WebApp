@@ -24,7 +24,18 @@ const UI = (() => {
     close: 'M6 6l12 12M18 6L6 18',
     plus: 'M12 5v14M5 12h14',
     download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
-    send: 'M4 12l16-8-6 16-3-7z'
+    send: 'M4 12l16-8-6 16-3-7z',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+    phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
+    pin: 'M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+    target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+    phoneApp: 'M7 2h10v20H7zM11 18h2',
+    arrow: 'M5 12h14M13 6l6 6-6 6',
+    check: 'M5 12l5 5 9-10',
+    facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v8h4v-8h3l1-4h-4V8z'
   };
   function icon(name, size = 20) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[name] || ''}"/></svg>`;
@@ -133,9 +144,41 @@ const UI = (() => {
     return Object.keys(errors).length === 0;
   }
 
+  // ---------- Floating "+" button ----------
+  /** actions = [{ label, icon?, run() }]. One action: the button runs it.
+      Several actions: the button opens a small menu (speed dial). */
+  function fab(actions) {
+    const single = actions.length === 1;
+    const label = single ? actions[0].label : t('common.create');
+    return `
+      <div class="fab-wrap" id="fab-wrap">
+        ${single ? '' : `<div class="fab-menu" id="fab-menu" hidden>
+          ${actions.map((a, i) => `<button type="button" class="fab-item" data-fab="${i}"><span>${esc(a.label)}</span><span class="fab-mini">${icon(a.icon || 'plus', 18)}</span></button>`).join('')}
+        </div>`}
+        <button type="button" class="fab" id="fab" aria-label="${esc(label)}" ${single ? '' : 'aria-expanded="false" aria-controls="fab-menu"'}>
+          ${icon('plus', 28)}<span class="fab-tip">${esc(label)}</span>
+        </button>
+      </div>`;
+  }
+  function mountFab(root, actions) {
+    const btn = root.querySelector('#fab');
+    if (!btn) return;
+    if (actions.length === 1) { btn.addEventListener('click', () => actions[0].run()); return; }
+    const menu = root.querySelector('#fab-menu');
+    const wrap = root.querySelector('#fab-wrap');
+    const setOpen = (open) => {
+      menu.hidden = !open;
+      wrap.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    btn.addEventListener('click', () => setOpen(menu.hidden));
+    menu.querySelectorAll('[data-fab]').forEach((b) => b.addEventListener('click', () => { setOpen(false); actions[+b.dataset.fab].run(); }));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  }
+
   function programOptions(selected, list = PROGRAMS.map((p) => p.code)) {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
 })();

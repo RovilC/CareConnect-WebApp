@@ -25,6 +25,9 @@ const CENTER = {
   cancelCutoffHours: 24
 };
 
+/** Announcement categories. Colors are in css/styles.css (.ann-<code>). */
+const ANN_CATEGORIES = ['holiday', 'event', 'schedule', 'reminder', 'general'];
+
 /** The four programs offered by the center. `code` is used everywhere else. */
 const PROGRAMS = [
   {
@@ -165,8 +168,8 @@ function buildSeedData() {
   ];
 
   const announcements = [
-    { id: Utils.uid('a'), title: { en: 'No sessions on Dec 25 and Jan 1 (holiday closure)', fil: 'Walang sesyon sa Dis 25 at Ene 1 (holiday)' }, date: today },
-    { id: Utils.uid('a'), title: { en: 'Parent orientation on Dec 19, 10:00 AM', fil: 'Parent orientation sa Dis 19, 10:00 AM' }, date: Utils.addDays(today, -3) }
+    { id: Utils.uid('a'), category: 'holiday', title: { en: 'No sessions on Dec 25 and Jan 1 (holiday closure)', fil: 'Walang sesyon sa Dis 25 at Ene 1 (holiday)' }, date: today },
+    { id: Utils.uid('a'), category: 'event', title: { en: 'Parent orientation on Dec 19, 10:00 AM', fil: 'Parent orientation sa Dis 19, 10:00 AM' }, date: Utils.addDays(today, -3) }
   ];
 
   const notifications = [

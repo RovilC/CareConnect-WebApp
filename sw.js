@@ -7,7 +7,7 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v2';
+const CACHE_VERSION = 'careconnect-v3';
 const APP_FILES = [
   './',
   './index.html',
@@ -49,8 +49,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   // Network first, cache as backup: you always get the newest version when online.
+  const sameOrigin = new URL(event.request.url).origin === location.origin;
   event.respondWith(
-    fetch(event.request)
+    // 'no-cache' asks the server whether a file changed instead of reusing the
+    // browser's copy (GitHub Pages lets browsers keep files for 10 minutes).
+    fetch(sameOrigin ? new Request(event.request, { cache: 'no-cache' }) : event.request)
       .then((response) => {
         const copy = response.clone();
         if (response.ok && new URL(event.request.url).origin === location.origin) {

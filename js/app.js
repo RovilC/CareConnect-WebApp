@@ -168,7 +168,7 @@ const App = (() => {
     // Register the service worker (makes the app installable and work offline).
     // Service workers only run on http(s), not when opening the file directly.
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker not registered', e));
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Service worker not registered', e));
     }
   }
 

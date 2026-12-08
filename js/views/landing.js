@@ -1,0 +1,242 @@
+/* =========================================================
+   views/landing.js: the PUBLIC page (no login needed)
+   ---------------------------------------------------------
+   One scrollable page: hero + login card, about the center,
+   the 4 programs, how to get started, and an inquiry form.
+   Inquiries are saved with Store.inquiries and show up in
+   the Admin portal under "Inquiries".
+
+   Photos are free Unsplash photos, loaded straight from
+   images.unsplash.com. Each photo has a soft gradient behind
+   it, so the page still looks fine offline.
+   To use your own photos: put them in assets/img/ and change
+   the PHOTOS paths below (e.g. 'assets/img/hero.jpg').
+   ========================================================= */
+
+const Landing = (() => {
+  const t = (...a) => I18n.t(...a);
+  const esc = Utils.esc;
+
+  const unsplash = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1000&q=70`;
+  const PHOTOS = {
+    hero: unsplash('1708686816818-2b018e0c1296'),   // therapist playing with a child at a table
+    hero2: unsplash('1770096679844-57ca92c2b64b'),  // children drawing with a teacher
+    hero3: unsplash('1537655780520-1e392ead81f2'),  // toddlers with letter blocks
+    about: unsplash('1685362158423-abf004b858d2'),  // adult and child playing
+    LCD: unsplash('1709127347884-a106974ef58d'),
+    ABA: unsplash('1758273241260-f49172d876e3'),
+    SR: unsplash('1771765754567-e7b5bbf6a3b3'),
+    PG: unsplash('1613950190144-4f2a84c75e8c')
+  };
+  const TOPICS = ['assessment', 'services', 'fees', 'enrollment', 'other'];
+  const PROGRAM_ICON = { LCD: 'chat', ABA: 'target', SR: 'note', PG: 'users' };
+
+  const photo = (src, cls = '', alt = '') =>
+    `<div class="lp-photo ${cls}"><img src="${src}" alt="${esc(alt)}" loading="lazy" onerror="this.remove()"></div>`;
+
+  function render(loginCard) {
+    return `
+    <div class="lp">
+      <header class="lp-top">
+        <div class="lp-wrap lp-top-row">
+          <a class="brand" href="#" data-scroll="lp-hero">
+            <img class="logo-img" src="assets/img/logo.jpg" alt="" width="44" height="44">
+            <div><div class="brand-name">${esc(CENTER.name)}</div><div class="brand-sub muted small">CareConnect</div></div>
+          </a>
+          <nav class="lp-links" aria-label="${esc(t('nav.main'))}">
+            <button type="button" data-scroll="lp-about">${esc(t('land.about'))}</button>
+            <button type="button" data-scroll="lp-programs">${esc(t('land.programs'))}</button>
+            <button type="button" data-scroll="lp-how">${esc(t('land.how'))}</button>
+            <button type="button" data-scroll="lp-inquiry">${esc(t('land.contact'))}</button>
+          </nav>
+          ${App.langToggle()}
+          <button type="button" class="btn lp-pill-btn hide-sm" data-scroll="lp-inquiry">${esc(t('land.sendInquiry'))}</button>
+        </div>
+      </header>
+
+      <section class="lp-hero" id="lp-hero">
+        <div class="lp-wrap lp-hero-grid">
+          <div class="lp-hero-text">
+            <span class="lp-pill"><span class="lp-dot"></span>${esc(t('land.pill'))}</span>
+            <h1>${esc(t('land.h1a'))} <em>${esc(t('land.h1b'))}</em></h1>
+            <p class="lp-lead">${esc(t('land.lead'))}</p>
+            <div class="lp-cta">
+              <button type="button" class="btn lp-btn-lime" data-scroll="lp-inquiry" data-topic="assessment">${esc(t('land.ctaAssess'))} ${UI.icon('arrow', 18)}</button>
+              <button type="button" class="btn lp-btn-ghost" data-scroll="lp-programs">${esc(t('land.ctaPrograms'))}</button>
+            </div>
+          </div>
+          <div class="lp-login">${loginCard}</div>
+          <div class="lp-hero-media">
+            <div class="lp-collage">
+              ${photo(PHOTOS.hero, 'tall')}
+              ${photo(PHOTOS.hero2, 'warm')}
+              ${photo(PHOTOS.hero3, 'cool')}
+            </div>
+            <div class="lp-stats">
+              <div><b>${CENTER.founded}</b><span>${esc(t('land.statSince'))}</span></div>
+              <div><b>${PROGRAMS.length}</b><span>${esc(t('land.statPrograms'))}</span></div>
+              <div><b>1:1</b><span>${esc(t('land.statPlans'))}</span></div>
+            </div>
+          </div>
+        </div>
+        <svg class="lp-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0,40 C360,100 1080,-20 1440,50 L1440,90 L0,90 Z" fill="#fff"/></svg>
+      </section>
+
+      <section class="lp-section" id="lp-about">
+        <div class="lp-wrap lp-about">
+          <div class="lp-about-media">
+            ${photo(PHOTOS.about, 'big')}
+            <div class="lp-float"><span class="lp-ic">${UI.icon('heart')}</span><div><strong>${esc(t('land.floatT'))}</strong><div class="muted small">${esc(t('land.floatD'))}</div></div></div>
+          </div>
+          <div>
+            <span class="lp-eyebrow">${esc(t('land.aboutEyebrow'))}</span>
+            <h2>${esc(t('land.aboutTitle'))}</h2>
+            <p class="muted lp-body">${esc(t('land.aboutBody', { name: CENTER.name }))}</p>
+            <div class="lp-feats">
+              ${[['target', 'f1'], ['users', 'f2'], ['phoneApp', 'f3']].map(([ic, k]) => `
+                <div class="lp-feat"><span class="lp-ic">${UI.icon(ic)}</span><div><strong>${esc(t(`land.${k}t`))}</strong><div class="muted">${esc(t(`land.${k}d`))}</div></div></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-section lp-tint" id="lp-programs">
+        <div class="lp-wrap">
+          <div class="lp-center">
+            <span class="lp-eyebrow">${esc(t('land.progEyebrow'))}</span>
+            <h2>${esc(t('land.progTitle'))}</h2>
+            <p class="muted">${esc(t('land.progSub'))}</p>
+          </div>
+          <div class="lp-programs">
+            ${PROGRAMS.map((p) => `
+              <article class="lp-prog">
+                <div class="lp-prog-media prog-${p.code}">${photo(PHOTOS[p.code])}<span class="lp-prog-ic prog-${p.code}">${UI.icon(PROGRAM_ICON[p.code])}</span></div>
+                <div class="lp-prog-body">
+                  ${UI.programBadge(p.code)}
+                  <h3>${esc(UI.programName(p.code))}</h3>
+                  <p class="muted">${esc(I18n.pick(p.desc))}</p>
+                  <button type="button" class="lp-link" data-scroll="lp-inquiry" data-topic="services" data-program="${p.code}">${esc(t('land.inquire'))} ${UI.icon('arrow', 16)}</button>
+                </div>
+              </article>`).join('')}
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-section" id="lp-how">
+        <div class="lp-wrap">
+          <div class="lp-center"><span class="lp-eyebrow">${esc(t('land.howEyebrow'))}</span><h2>${esc(t('land.howTitle'))}</h2></div>
+          <div class="lp-steps">
+            ${['s1', 's2', 's3'].map((k, i) => `
+              <div class="lp-step"><b class="lp-num">${i + 1}</b><h3>${esc(t(`land.${k}t`))}</h3><p class="muted">${esc(t(`land.${k}d`))}</p></div>`).join('')}
+          </div>
+        </div>
+      </section>
+
+      <section class="lp-section lp-inq-section" id="lp-inquiry">
+        <div class="lp-wrap">
+          <div class="lp-inq">
+            <div class="lp-inq-info">
+              <span class="lp-eyebrow lime">${esc(t('land.inqEyebrow'))}</span>
+              <h2>${esc(t('land.inqTitle'))}</h2>
+              <p class="lp-inq-lead">${esc(t('land.inqLead'))}</p>
+              <ul class="lp-contact">
+                <li><span class="lp-ic dark">${UI.icon('pin', 18)}</span>${esc(CENTER.address)}</li>
+                <li><span class="lp-ic dark">${UI.icon('phone', 18)}</span>${esc(CENTER.landline)} · ${esc(CENTER.phone)}</li>
+                <li><span class="lp-ic dark">${UI.icon('mail', 18)}</span>${esc(CENTER.email)}</li>
+                <li><span class="lp-ic dark">${UI.icon('clock', 18)}</span>${esc(t('land.hours'))}</li>
+                <li><span class="lp-ic dark">${UI.icon('facebook', 18)}</span>${esc(CENTER.facebook.replace(/^https?:\/\//, ''))}</li>
+              </ul>
+              <p class="lp-note">${esc(t('land.placeholderNote'))}</p>
+            </div>
+            <div class="lp-form-card" id="lp-form-card">${formHTML()}</div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="lp-footer">
+        <div class="lp-wrap spread">
+          <div class="brand"><img class="logo-img sm" src="assets/img/logo.jpg" alt="" width="34" height="34"><strong>${esc(CENTER.name)}</strong></div>
+          <span class="muted small">© ${new Date().getFullYear()} CareConnect · ${esc(t('land.photos'))}</span>
+        </div>
+      </footer>
+    </div>`;
+  }
+
+  function formHTML() {
+    return `
+      <form id="inq-form" class="stack-sm" novalidate>
+        <fieldset class="lp-topics">
+          <legend class="label">${esc(t('land.topicQ'))}</legend>
+          <div class="lp-chips">
+            ${TOPICS.map((tp, i) => `<label class="lp-chip"><input type="radio" name="topic" value="${tp}" ${i === 0 ? 'checked' : ''}><span>${esc(t('inq.topic.' + tp))}</span></label>`).join('')}
+          </div>
+        </fieldset>
+        <div class="lp-form-grid">
+          <div class="field"><label class="label" for="inq-name">${esc(t('land.name'))}</label><input class="input" id="inq-name" name="name" autocomplete="name"></div>
+          <div class="field"><label class="label" for="inq-age">${esc(t('land.childAge'))}</label><input class="input" id="inq-age" name="childAge" placeholder="${esc(t('land.agePh'))}"></div>
+          <div class="field"><label class="label" for="inq-email">${esc(t('land.email'))}</label><input class="input" id="inq-email" name="email" type="email" autocomplete="email"></div>
+          <div class="field"><label class="label" for="inq-phone">${esc(t('land.phone'))}</label><input class="input" id="inq-phone" name="phone" type="tel" autocomplete="tel" placeholder="09xx xxx xxxx"></div>
+        </div>
+        <div class="field"><label class="label" for="inq-msg">${esc(t('land.message'))}</label><textarea class="input" id="inq-msg" name="message" placeholder="${esc(t('land.msgPh'))}"></textarea></div>
+        <button class="btn btn-block lp-submit" type="submit">${esc(t('land.send'))} ${UI.icon('send', 18)}</button>
+      </form>`;
+  }
+
+  function mount(root) {
+    // Smooth scrolling for the menu and buttons (we can't use #anchors: the app uses # for its pages)
+    root.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = root.querySelector('#' + b.dataset.scroll);
+      if (b.dataset.topic) prefill(root, b.dataset.topic, b.dataset.program);
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    mountForm(root);
+  }
+
+  function prefill(root, topic, program) {
+    const form = root.querySelector('#inq-form');
+    if (!form) return;
+    const radio = form.querySelector(`input[name="topic"][value="${topic}"]`);
+    if (radio) radio.checked = true;
+    if (program && !form.message.value.trim()) {
+      form.message.value = I18n.lang === 'fil'
+        ? `Hello po! Gusto ko pong malaman ang tungkol sa ${UI.programName(program)}.`
+        : `Hi! I'd like to know more about ${UI.programName(program)}.`;
+    }
+  }
+
+  function mountForm(root) {
+    const form = root.querySelector('#inq-form');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = UI.formValues(form);
+      const errors = {};
+      if (!v.name) errors.name = 'form.required';
+      if (!v.email) errors.email = 'form.required';
+      else if (!Utils.isValidEmail(v.email)) errors.email = 'land.invalidEmail';
+      if (!v.message) errors.message = 'form.required';
+      if (!UI.showErrors(form, errors)) return;
+
+      Store.inquiries.create({ name: v.name, email: v.email, phone: v.phone, childAge: v.childAge, topic: v.topic, message: v.message });
+      Store.notifications.sendToRole('admin', {
+        en: `New inquiry from ${v.name}: ${I18n.t('inq.topic.' + v.topic)}`,
+        fil: `Bagong tanong mula kay ${v.name}: ${I18n.t('inq.topic.' + v.topic)}`
+      });
+
+      const card = root.querySelector('#lp-form-card');
+      card.innerHTML = `
+        <div class="lp-sent">
+          <span class="lp-sent-ic">${UI.icon('check', 34)}</span>
+          <h3>${esc(t('land.sentTitle', { name: v.name.split(' ')[0] }))}</h3>
+          <p class="muted">${esc(t('land.sentBody', { email: v.email }))}</p>
+          <button type="button" class="btn btn-outline" id="inq-again">${esc(t('land.sendAnother'))}</button>
+        </div>`;
+      card.querySelector('#inq-again').addEventListener('click', () => {
+        card.innerHTML = formHTML();
+        mountForm(root);
+      });
+    });
+  }
+
+  return { render, mount };
+})();

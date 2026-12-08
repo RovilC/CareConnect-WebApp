@@ -24,14 +24,11 @@ const AdminViews = (() => {
       return `
         <div class="page-head">
           <div><h1>${esc(t('admin.overview'))}</h1><p class="muted">${esc(Utils.formatLongDate(today))}</p></div>
-          <div class="btn-row">
-            <button class="btn" id="quick-schedule">${UI.icon('plus', 18)} ${esc(t('admin.createSchedule'))}</button>
-            <button class="btn btn-outline" id="quick-parent">${UI.icon('plus', 18)} ${esc(t('admin.createParent'))}</button>
-          </div>
         </div>
         <div class="grid-sm">
           <div class="card"><div class="label">${esc(t('admin.sessionsToday'))}</div><div class="kpi-value">${todays.length}</div></div>
           <div class="card"><div class="label">${esc(t('admin.pendingRequests'))}</div><div class="kpi-value">${pending.length}</div></div>
+          <a class="card kpi-link" href="#/admin/inquiries"><div class="label">${esc(t('admin.newInquiries'))}</div><div class="kpi-value">${Store.inquiries.countNew()}</div></a>
           <div class="card"><div class="label">${esc(t('admin.newFeedback'))}</div><div class="kpi-value">${newFb}</div></div>
           <div class="card"><div class="label">${esc(t('admin.avgRating'))}</div><div class="kpi-value">${avg}</div></div>
         </div>
@@ -54,10 +51,12 @@ const AdminViews = (() => {
           </div>
         </div>`;
     },
-    mount(el) {
-      el.querySelector('#quick-schedule').addEventListener('click', () => createSchedule());
-      el.querySelector('#quick-parent').addEventListener('click', () => createParent());
-    }
+    fab: () => [
+      { label: t('admin.createSchedule'), icon: 'calendar', run: () => createSchedule() },
+      { label: t('admin.createParent'), icon: 'user', run: () => createParent() },
+      { label: t('admin.createTherapist'), icon: 'users', run: () => createTherapist() },
+      { label: t('admin.newAnnouncement'), icon: 'megaphone', run: () => newAnnouncement() }
+    ]
   };
 
   /* ================= REQUESTS ================= */
@@ -90,6 +89,10 @@ const AdminViews = (() => {
           }).join('') : `<div class="card empty">${esc(t(requestTab === 'pending' ? 'admin.noPending' : 'admin.noHistory'))}</div>`}
         </div>`;
     },
+    fab: () => [
+      { label: t('admin.createParent'), icon: 'user', run: () => createParent() },
+      { label: t('admin.createTherapist'), icon: 'users', run: () => createTherapist() }
+    ],
     mount(el) {
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { requestTab = b.dataset.tab; App.render(); }));
       el.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => decide(b.dataset.approve, true)));
@@ -132,7 +135,6 @@ const AdminViews = (() => {
       return `
         <div class="page-head">
           <h1>${esc(t('nav.schedule'))}</h1>
-          <button class="btn" id="new-schedule">${UI.icon('plus', 18)} ${esc(t('admin.createSchedule'))}</button>
         </div>
         <div class="spread">
           <div class="btn-row">
@@ -159,8 +161,8 @@ const AdminViews = (() => {
           </div>
         </div>`;
     },
+    fab: () => [{ label: t('admin.createSchedule'), run: () => createSchedule() }],
     mount(el) {
-      el.querySelector('#new-schedule').addEventListener('click', () => createSchedule());
       el.querySelector('#prev-week').addEventListener('click', () => { weekStart = Utils.addDays(weekStart, -7); App.render(); });
       el.querySelector('#next-week').addEventListener('click', () => { weekStart = Utils.addDays(weekStart, 7); App.render(); });
       el.querySelector('#this-week').addEventListener('click', () => { weekStart = null; App.render(); });
@@ -302,8 +304,7 @@ const AdminViews = (() => {
 
       return `
         <div class="page-head"><h1>${esc(t('nav.accounts'))}</h1>
-          <div class="btn-row"><button class="btn" id="new-parent">${UI.icon('plus', 18)} ${esc(t('admin.createParent'))}</button>
-          <button class="btn btn-outline" id="new-therapist">${UI.icon('plus', 18)} ${esc(t('admin.createTherapist'))}</button></div></div>
+</div>
         <div class="spread">
           <div class="tabs" role="tablist">
             <button class="tab" role="tab" data-tab="parents" aria-selected="${accountTab === 'parents'}">${esc(t('admin.parents'))} (${Store.users.parents().length})</button>
@@ -332,6 +333,10 @@ const AdminViews = (() => {
             </tbody></table>${therapists.length ? '' : `<p class="empty">${esc(t('admin.noMatch'))}</p>`}`}
         </div>`;
     },
+    fab: () => [
+      { label: t('admin.createParent'), icon: 'user', run: () => createParent() },
+      { label: t('admin.createTherapist'), icon: 'users', run: () => createTherapist() }
+    ],
     mount(el) {
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { accountTab = b.dataset.tab; App.render(); }));
       const input = el.querySelector('#acc-search');
@@ -343,8 +348,6 @@ const AdminViews = (() => {
         again.focus();
         again.setSelectionRange(pos, pos);
       });
-      el.querySelector('#new-parent').addEventListener('click', () => createParent());
-      el.querySelector('#new-therapist').addEventListener('click', () => createTherapist());
       el.querySelectorAll('[data-addchild]').forEach((b) => b.addEventListener('click', () => addChild(b.dataset.addchild)));
       el.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
         const u = Store.users.get(b.dataset.toggle);
@@ -539,14 +542,7 @@ const AdminViews = (() => {
     render() {
       const list = Store.announcements.all();
       return `
-        <div class="page-head"><h1>${esc(t('nav.announcements'))}</h1></div>
-        <form class="card stack-sm" id="ann-form" style="max-width:760px" novalidate>
-          <h3>${esc(t('admin.newAnnouncement'))}</h3>
-          <div class="field"><label class="label" for="ann-en">${esc(t('admin.annEnglish'))}</label><input class="input" id="ann-en" name="en"></div>
-          <div class="field"><label class="label" for="ann-fil">${esc(t('admin.annFilipino'))}</label><input class="input" id="ann-fil" name="fil"></div>
-          <p class="muted small">${esc(t('admin.annHint'))}</p>
-          <div><button class="btn" type="submit">${esc(t('admin.post'))}</button></div>
-        </form>
+        <div class="page-head"><div><h1>${esc(t('nav.announcements'))}</h1><p class="muted">${esc(t('admin.annHint'))}</p></div></div>
         <div class="card" style="max-width:760px">
           <h3 style="margin-bottom:6px">${esc(t('admin.posted'))}</h3>
           ${list.length ? list.map((a) => `<div class="list-item"><div><strong>${esc(I18n.pick(a.title))}</strong>
@@ -554,18 +550,8 @@ const AdminViews = (() => {
             <button class="btn btn-ghost btn-sm" data-del="${a.id}">${esc(t('common.delete'))}</button></div>`).join('') : `<p class="empty">${esc(t('parent.noUpdates'))}</p>`}
         </div>`;
     },
+    fab: () => [{ label: t('admin.newAnnouncement'), icon: 'megaphone', run: newAnnouncement }],
     mount(el) {
-      const form = el.querySelector('#ann-form');
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const v = UI.formValues(form);
-        if (!UI.showErrors(form, v.en ? {} : { en: 'form.required' })) return;
-        const title = { en: v.en, fil: v.fil || v.en };
-        Store.announcements.create({ title });
-        Store.notifications.sendToRole('parent', title);
-        UI.toast(t('admin.annPosted'));
-        App.render();
-      });
       el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
         const ok = await UI.confirmDialog({ title: t('common.delete'), message: t('admin.annDeleteConfirm'), confirmLabel: t('common.delete'), danger: true });
         if (!ok) return;
@@ -575,5 +561,100 @@ const AdminViews = (() => {
     }
   };
 
-  return { home, requests, schedule, accounts, feedback, announcements };
+  function newAnnouncement() {
+    UI.modal({
+      title: t('admin.newAnnouncement'),
+      body: `<form id="ann-form" class="stack-sm" novalidate>
+          <div class="field"><label class="label" for="ann-en">${esc(t('admin.annEnglish'))}</label><input class="input" id="ann-en" name="en"></div>
+          <div class="field"><label class="label" for="ann-fil">${esc(t('admin.annFilipino'))}</label><input class="input" id="ann-fil" name="fil"></div>
+          <p class="muted small">${esc(t('admin.annHint'))}</p>
+        </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ann-save">${esc(t('admin.post'))}</button>`,
+      onMount(m, close) {
+        const form = m.querySelector('#ann-form');
+        const submit = () => {
+          const v = UI.formValues(form);
+          if (!UI.showErrors(form, v.en ? {} : { en: 'form.required' })) return;
+          const title = { en: v.en, fil: v.fil || v.en };
+          Store.announcements.create({ title });
+          Store.notifications.sendToRole('parent', title);
+          close();
+          UI.toast(t('admin.annPosted'));
+          App.render();
+        };
+        form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+        m.querySelector('#ann-save').addEventListener('click', submit);
+      }
+    });
+  }
+
+  /* ================= INQUIRIES (from the public landing page) ================= */
+  let inquiryFilter = 'new';
+  const INQ_STATUSES = ['new', 'replied', 'closed'];
+  const inqBadge = (st) => `<span class="badge ${st === 'new' ? 'badge-orange' : st === 'replied' ? 'badge-green' : 'badge-grey'}">${esc(t('inq.status.' + st))}</span>`;
+
+  const inquiries = {
+    render() {
+      const all = Store.inquiries.all();
+      const list = inquiryFilter === 'all' ? all : all.filter((q) => q.status === inquiryFilter);
+      const count = (st) => all.filter((q) => q.status === st).length;
+      return `
+        <div class="page-head"><div><h1>${esc(t('nav.inquiries'))}</h1><p class="muted">${esc(t('inq.adminHint'))}</p></div></div>
+        <div class="tabs" role="tablist">
+          ${[...INQ_STATUSES, 'all'].map((st) => `<button class="tab" role="tab" data-inqtab="${st}" aria-selected="${inquiryFilter === st}">${esc(t(st === 'all' ? 'inq.all' : 'inq.status.' + st))} (${st === 'all' ? all.length : count(st)})</button>`).join('')}
+        </div>
+        ${list.length ? `<div class="stack-sm">${list.map((q) => `
+          <div class="card inq-card">
+            <div class="spread">
+              <div class="row"><strong>${esc(q.name)}</strong>${inqBadge(q.status)}<span class="badge badge-blue">${esc(t('inq.topic.' + q.topic))}</span></div>
+              <span class="muted small">${esc(Utils.timeAgo(q.createdAt))}</span>
+            </div>
+            <p style="margin:10px 0">${esc(q.message)}</p>
+            <div class="muted small inq-meta">
+              ${q.childAge ? `<span>${esc(t('inq.childAge'))}: ${esc(q.childAge)}</span>` : ''}
+              <span>${UI.icon('mail', 14)} <a href="mailto:${esc(q.email)}">${esc(q.email)}</a></span>
+              ${q.phone ? `<span>${UI.icon('phone', 14)} ${esc(q.phone)}</span>` : ''}
+            </div>
+            ${q.reply ? `<div class="inq-reply"><strong>${esc(t('inq.yourReply'))}</strong><p>${esc(q.reply)}</p></div>` : ''}
+            <div class="btn-row" style="margin-top:12px">
+              ${q.status !== 'closed' ? `<button class="btn btn-sm" data-reply="${q.id}">${UI.icon('send', 16)} ${esc(t(q.reply ? 'inq.replyAgain' : 'inq.reply'))}</button>` : ''}
+              ${q.status !== 'closed' ? `<button class="btn btn-outline btn-sm" data-close-inq="${q.id}">${esc(t('inq.markClosed'))}</button>`
+                : `<button class="btn btn-ghost btn-sm" data-reopen="${q.id}">${esc(t('inq.reopen'))}</button>`}
+            </div>
+          </div>`).join('')}</div>` : `<div class="card empty">${esc(t('inq.empty'))}</div>`}`;
+    },
+    mount(el) {
+      el.querySelectorAll('[data-inqtab]').forEach((b) => b.addEventListener('click', () => { inquiryFilter = b.dataset.inqtab; App.render(); }));
+      el.querySelectorAll('[data-close-inq]').forEach((b) => b.addEventListener('click', () => { Store.inquiries.update(b.dataset.closeInq, { status: 'closed' }); App.render(); }));
+      el.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', () => { Store.inquiries.update(b.dataset.reopen, { status: 'new' }); App.render(); }));
+      el.querySelectorAll('[data-reply]').forEach((b) => b.addEventListener('click', () => replyInquiry(Store.inquiries.get(b.dataset.reply))));
+    }
+  };
+
+  /** No email server yet: we save the reply, mark it Replied, and open the admin's mail app with the text filled in. */
+  function replyInquiry(q) {
+    UI.modal({
+      title: t('inq.replyTo', { name: q.name }),
+      body: `<div class="inq-quote">${esc(q.message)}</div>
+        <form id="reply-form" novalidate><div class="field"><label class="label" for="reply-text">${esc(t('inq.yourReply'))}</label>
+        <textarea class="input" id="reply-text" name="reply">${esc(q.reply || '')}</textarea></div></form>
+        <p class="muted small">${esc(t('inq.replyHint'))}</p>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="reply-save">${UI.icon('send', 16)} ${esc(t('inq.sendReply'))}</button>`,
+      onMount(m, close) {
+        m.querySelector('#reply-save').addEventListener('click', () => {
+          const form = m.querySelector('#reply-form');
+          const v = UI.formValues(form);
+          if (!UI.showErrors(form, v.reply ? {} : { reply: 'form.required' })) return;
+          Store.inquiries.update(q.id, { reply: v.reply, status: 'replied', repliedAt: new Date().toISOString() });
+          const subject = encodeURIComponent(`${CENTER.name}: ${t('inq.topic.' + q.topic)}`);
+          window.open(`mailto:${encodeURIComponent(q.email)}?subject=${subject}&body=${encodeURIComponent(v.reply)}`, '_blank');
+          close();
+          UI.toast(t('inq.replied'));
+          App.render();
+        });
+      }
+    });
+  }
+
+  return { home, requests, schedule, accounts, inquiries, feedback, announcements };
 })();

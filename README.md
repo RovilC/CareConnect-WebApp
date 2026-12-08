@@ -37,7 +37,9 @@ The login page also has buttons that sign in as each role. To start over with th
 - Profile view and edit, and change password
 - Notifications (bell icon)
 - **English / Filipino** switch
-- Responsive layout: a sidebar on desktop and a scrolling menu on phones
+- Top bar navigation with an icon per page (hamburger menu on phones) and the center's logo
+- Floating round "+" button for create actions (request session, add note, new accounts, announcements, schedules)
+- Public landing page under the login: center overview, the 4 programs, how to get started, and an inquiry form. Inquiries appear in Admin → Inquiries (New / Replied / Closed). Photos are free Unsplash photos; contact details in `js/data.js` (`CENTER`) are dummy placeholders
 - **Installable PWA** that works offline after the first visit
 
 **Parent / Guardian**
@@ -96,6 +98,7 @@ js/
   ai.js                 AI features (mock now, live later)
   auth.js               Login, logout, password reset (demo)
   ui.js                 Icons, badges, dialogs, toasts, form helpers
+  views/landing.js      Public landing page + inquiry form
   views/shared.js       Login + profile screens
   views/parent.js       Parent portal
   views/therapist.js    Therapist portal

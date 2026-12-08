@@ -26,6 +26,8 @@ const Store = (() => {
       db = buildSeedData();
       save();
     }
+    // Added after v1: older saved data has no inquiries yet.
+    if (!db.inquiries) { db.inquiries = buildSeedInquiries(); save(); }
   }
 
   function save() {
@@ -180,6 +182,25 @@ const Store = (() => {
     }
   };
 
+  // ---------- Inquiries (sent from the public landing page, no login) ----------
+  const inquiries = {
+    all: () => db.inquiries.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    get: (id) => byId('inquiries', id),
+    countNew: () => db.inquiries.filter((q) => q.status === 'new').length,
+    create(data) {
+      const q = { id: Utils.uid('q'), status: 'new', createdAt: new Date().toISOString(), ...data };
+      db.inquiries.push(q);
+      save();
+      return q;
+    },
+    update(id, changes) {
+      const q = byId('inquiries', id);
+      Object.assign(q, changes);
+      save();
+      return q;
+    }
+  };
+
   // ---------- Notifications ----------
   const notifications = {
     forUser: (userId) => db.notifications.filter((n) => n.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -200,5 +221,5 @@ const Store = (() => {
 
   load();
 
-  return { reset, users, children, sessions, requests, notes, feedback, announcements, notifications };
+  return { reset, users, children, sessions, requests, notes, feedback, announcements, inquiries, notifications };
 })();

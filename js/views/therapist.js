@@ -27,6 +27,18 @@ const TherapistViews = (() => {
     App.go('therapist', 'notes');
   }
 
+  /** The floating "+" on Today and My children: opens notes for the next session that needs them. */
+  function addNoteAction(user) {
+    return {
+      label: t('therapist.addNote'),
+      run: () => {
+        const next = needingNotes(user)[0];
+        if (next) openNotes(next.id);
+        else App.go('therapist', 'notes');
+      }
+    };
+  }
+
   /* ================= TODAY ================= */
   const home = {
     render(user) {
@@ -67,6 +79,7 @@ const TherapistViews = (() => {
             <button class="btn btn-outline btn-sm" data-notes="${s.id}">${esc(t('therapist.writeNotes'))}</button></div>`).join('')}
         </div>` : ''}`;
     },
+    fab: (user) => [addNoteAction(user)],
     mount(el) {
       el.querySelectorAll('[data-notes]').forEach((b) => b.addEventListener('click', () => openNotes(b.dataset.notes)));
     }
@@ -217,7 +230,8 @@ const TherapistViews = (() => {
             <div class="small muted">${esc(t('therapist.parent'))}: ${esc(parent.name || '')} · ${esc(parent.phone || '')}</div>
           </div>`;
         }).join('')}</div>` : `<div class="card empty">${esc(t('therapist.noChildren'))}</div>`}`;
-    }
+    },
+    fab: (user) => [addNoteAction(user)]
   };
 
   return { home, notes, children };

@@ -16,21 +16,12 @@ const SharedViews = (() => {
 
   const login = {
     render() {
-      return `
-      <div class="auth">
-        <section class="auth-hero">
-          <div class="brand"><div class="logo" aria-hidden="true">SJ</div><div class="brand-name" style="font-size:18px">${esc(CENTER.name)}</div></div>
-          <div>
-            <h1>${esc(t('auth.heroTitle'))}</h1>
-            <p>${esc(t('auth.heroBody'))}</p>
-          </div>
-          <div class="auth-tags"><span>${esc(t('auth.tagInstall'))}</span><span>English · Filipino</span><span>${esc(t('auth.tagAI'))}</span></div>
-        </section>
-        <section class="auth-form-wrap">
+      const card = `
           <form class="auth-form" id="login-form" novalidate>
-            <div style="display:flex;justify-content:flex-end">${App.langToggle()}</div>
-            <h2 style="font-size:32px">${esc(t('auth.welcome'))}</h2>
-            <p class="muted">${esc(t('auth.subtitle'))}</p>
+            <div>
+              <h2>${esc(t('auth.welcome'))}</h2>
+              <p class="muted" style="margin-top:6px">${esc(t('land.loginSub'))}</p>
+            </div>
             <div class="error-text hidden" id="login-error" role="alert"></div>
             <div class="field">
               <label class="label" for="email">${esc(t('auth.email'))}</label>
@@ -45,18 +36,18 @@ const SharedViews = (() => {
               <a href="#" id="forgot-link">${esc(t('auth.forgot'))}</a>
             </div>
             <button class="btn btn-block" type="submit">${esc(t('auth.signIn'))}</button>
-            <p class="muted small">${esc(t('auth.noAccount'))}</p>
             <div class="demo-box">
               <strong>${esc(t('auth.demoTitle'))}</strong> ${esc(t('auth.demoHint'))}<br>
               ${DEMO.map(([label, email, pw]) => `<button type="button" class="btn btn-outline btn-sm" data-email="${email}" data-pw="${pw}">${esc(t(label))}</button>`).join('')}
             </div>
-          </form>
-        </section>
-      </div>`;
+            <p class="muted small" style="text-align:center">${esc(t('land.notEnrolled'))} <a href="#" data-scroll="lp-inquiry">${esc(t('land.askUs'))} ↓</a></p>
+          </form>`;
+      return Landing.render(card);
     },
 
     mount(root) {
       App.mountLangToggle(root);
+      Landing.mount(root);
       const form = root.querySelector('#login-form');
       const errorBox = root.querySelector('#login-error');
 

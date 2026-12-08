@@ -13,62 +13,140 @@
 
 const Store = (() => {
   const KEY = 'careconnect-db-v1';
+  const COLLECTIONS = ['users', 'children', 'sessions', 'requests', 'notes', 'feedback', 'announcements', 'inquiries', 'notifications'];
+  const MAX_NOTIFICATIONS_PER_USER = 50;
   let db = null;
+  let lastSaveOk = true;
+  /** Set when saved data was damaged and had to be repaired (the app shows a message once). */
+  let repaired = false;
 
-  function load() {
-    try {
-      const saved = localStorage.getItem(KEY);
-      db = saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      db = null;
-    }
-    if (!db || db.version !== 1) {
-      db = buildSeedData();
-      save();
-    }
-    // Added after v1: older saved data has no inquiries yet.
-    if (!db.inquiries) { db.inquiries = buildSeedInquiries(); save(); }
-    // "Closed" was renamed to "Read".
-    db.inquiries.forEach((q) => { if (q.status === 'closed') q.status = 'read'; });
+  /* Each item needs these fields, or it is thrown away when the data is checked. */
+  const REQUIRED = {
+    users: ['id', 'email', 'role'],
+    children: ['id', 'parentId', 'firstName'],
+    sessions: ['id', 'childId', 'therapistId', 'date', 'start', 'end'],
+    requests: ['id', 'sessionId', 'createdAt'],
+    notes: ['id', 'sessionId'],
+    feedback: ['id', 'createdAt'],
+    announcements: ['id', 'date'],
+    inquiries: ['id', 'createdAt'],
+    notifications: ['id', 'userId', 'createdAt']
+  };
+
+  /** Checks saved data and fixes what it can. Returns false if it is too damaged to use. */
+  function check(data) {
+    if (!data || typeof data !== 'object' || data.version !== 1) return false;
+    if (!Array.isArray(data.users) || !data.users.length) return false; // nobody could log in
+    let seed = null;
+    COLLECTIONS.forEach((name) => {
+      if (!Array.isArray(data[name])) {
+        // inquiries were added after v1, so older saved data simply doesn't have them yet
+        if (name !== 'inquiries') repaired = true;
+        seed = seed || buildSeedData();
+        data[name] = name === 'inquiries' ? buildSeedInquiries() : seed[name] || [];
+      }
+      // Older versions could save notes without an id: give them one instead of losing them.
+      data[name].forEach((x) => {
+        if (x && typeof x === 'object' && !x.id) {
+          x.id = Utils.uid('fix');
+          if (name !== 'notes') repaired = true; // notes: a known old bug, fixed quietly
+        }
+      });
+      const before = data[name].length;
+      data[name] = data[name].filter((x) => x && typeof x === 'object' && REQUIRED[name].every((f) => x[f] !== undefined && x[f] !== null && x[f] !== ''));
+      if (data[name].length !== before) repaired = true;
+    });
+    data.children.forEach((c) => { if (!Array.isArray(c.programs)) { c.programs = []; repaired = true; } });
+    data.users.forEach((u) => { if (u.role === 'therapist' && !Array.isArray(u.programs)) { u.programs = []; repaired = true; } });
+    return true;
   }
 
-  function save() {
+  /** Reads the saved data from the browser. Never throws. */
+  function readSaved() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(db));
+      const saved = SafeStorage.get(KEY);
+      return saved ? JSON.parse(saved) : null;
     } catch (e) {
-      console.warn('Could not save to localStorage', e);
+      repaired = true; // the text was not valid JSON
+      return null;
     }
+  }
+
+  function load() {
+    const saved = readSaved();
+    if (saved && check(saved)) {
+      db = saved;
+    } else {
+      if (saved) repaired = true;
+      db = buildSeedData();
+      db.inquiries = buildSeedInquiries();
+    }
+    // "Closed" was renamed to "Read".
+    db.inquiries.forEach((q) => { if (q.status === 'closed') q.status = 'read'; });
+    save();
+  }
+
+  /** Writes everything to the browser. Returns false if the browser refused (storage full or blocked). */
+  function save() {
+    let text = JSON.stringify(db);
+    let ok = SafeStorage.set(KEY, text);
+    if (!ok && SafeStorage.available) {
+      // Storage is probably full: drop old read notifications and try once more.
+      db.notifications = db.notifications.filter((n) => !n.read).slice(-200);
+      text = JSON.stringify(db);
+      ok = SafeStorage.set(KEY, text);
+    }
+    lastSaveOk = ok;
+    if (!ok) window.dispatchEvent(new CustomEvent('cc-save-failed'));
+    return ok;
   }
 
   /** Wipe local changes and go back to the sample data. */
   function reset() {
-    localStorage.removeItem(KEY);
+    SafeStorage.remove(KEY);
+    repaired = false;
     load();
   }
 
+  /* Another tab of this app saved something: use the newest data so this tab
+     doesn't overwrite it on its next save. */
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    const fresh = readSaved();
+    if (fresh && check(fresh)) {
+      db = fresh;
+      window.dispatchEvent(new CustomEvent('cc-data-changed'));
+    }
+  });
+
   const byId = (list, id) => db[list].find((x) => x.id === id) || null;
+
+  /** Changes one item. Returns null (and changes nothing) if it no longer exists. */
+  function updateItem(list, id, changes) {
+    const item = byId(list, id);
+    if (!item) return null;
+    Object.assign(item, changes);
+    save();
+    return item;
+  }
 
   // ---------- Users ----------
   const users = {
     all: () => db.users,
     get: (id) => byId('users', id),
-    byEmail: (email) => db.users.find((u) => u.email.toLowerCase() === String(email).trim().toLowerCase()) || null,
+    byEmail: (email) => db.users.find((u) => String(u.email).toLowerCase() === String(email || '').trim().toLowerCase()) || null,
     parents: () => db.users.filter((u) => u.role === 'parent'),
     therapists: () => db.users.filter((u) => u.role === 'therapist'),
-    therapistsFor: (program) => db.users.filter((u) => u.role === 'therapist' && (u.programs || []).includes(program)),
+    /** Active therapists who teach this program (deactivated ones can't get new sessions). */
+    therapistsFor: (program) => db.users.filter((u) => u.role === 'therapist' && u.status !== 'inactive' && (u.programs || []).includes(program)),
     create(data) {
       const user = { id: Utils.uid(data.role === 'therapist' ? 't' : 'p'), ...data };
       db.users.push(user);
       save();
       return user;
     },
-    update(id, changes) {
-      const u = byId('users', id);
-      Object.assign(u, changes);
-      save();
-      return u;
-    },
-    emailTaken: (email, exceptId) => db.users.some((u) => u.id !== exceptId && u.email.toLowerCase() === email.trim().toLowerCase())
+    update: (id, changes) => updateItem('users', id, changes),
+    emailTaken: (email, exceptId) => db.users.some((u) => u.id !== exceptId && String(u.email).toLowerCase() === String(email || '').trim().toLowerCase())
   };
 
   // ---------- Children ----------
@@ -100,7 +178,7 @@ const Store = (() => {
     ofTherapist: (therapistId) => sortSessions(db.sessions.filter((s) => s.therapistId === therapistId)),
     onDate: (date) => sortSessions(db.sessions.filter((s) => s.date === date && s.status !== 'cancelled' && s.status !== 'declined')),
     upcomingOfChild(childId) {
-      const now = new Date();
+      const now = Utils.now();
       return sortSessions(db.sessions.filter((s) => s.childId === childId && ACTIVE.includes(s.status) && Utils.toDateTime(s.date, s.end) >= now));
     },
     /** Sessions that block a time slot (used for conflict checks). */
@@ -111,12 +189,7 @@ const Store = (() => {
       save();
       return s;
     },
-    update(id, changes) {
-      const s = byId('sessions', id);
-      Object.assign(s, changes);
-      save();
-      return s;
-    }
+    update: (id, changes) => updateItem('sessions', id, changes)
   };
 
   // ---------- Requests (parent asks to add or cancel a session) ----------
@@ -129,12 +202,7 @@ const Store = (() => {
       save();
       return r;
     },
-    update(id, changes) {
-      const r = byId('requests', id);
-      Object.assign(r, changes);
-      save();
-      return r;
-    }
+    update: (id, changes) => updateItem('requests', id, changes)
   };
 
   // ---------- Session notes and AI summaries ----------
@@ -142,15 +210,23 @@ const Store = (() => {
     all: () => db.notes,
     forSession: (sessionId) => db.notes.find((n) => n.sessionId === sessionId) || null,
     ofTherapist: (therapistId) => db.notes.filter((n) => n.therapistId === therapistId),
+    /** The newest summary a therapist approved for parents. While a therapist edits an
+        approved summary, parents keep seeing the last approved text. */
     latestApprovedForChild(childId) {
-      return db.notes.filter((n) => n.childId === childId && n.summaryStatus === 'approved')
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] || null;
+      const shown = db.notes
+        .filter((n) => n.childId === childId && (n.approvedSummary || n.summaryStatus === 'approved'))
+        .map((n) => ({ ...n, summary: n.approvedSummary || n.summary, approvedAt: n.approvedAt || n.createdAt || '' }))
+        .sort((a, b) => b.approvedAt.localeCompare(a.approvedAt));
+      return shown[0] || null;
     },
     save(data) {
-      let n = data.id ? byId('notes', data.id) : null;
-      if (n) Object.assign(n, data);
+      // Take "id" out first: an empty id must not overwrite the new note's id.
+      const { id, ...fields } = data;
+      let n = id ? byId('notes', id) : null;
+      if (id && !n) return null; // the note was removed meanwhile
+      if (n) Object.assign(n, fields);
       else {
-        n = { id: Utils.uid('n'), summary: '', summaryStatus: 'none', createdAt: new Date().toISOString(), ...data };
+        n = { id: Utils.uid('n'), summary: '', summaryStatus: 'none', createdAt: new Date().toISOString(), ...fields };
         db.notes.push(n);
       }
       save();
@@ -195,25 +271,32 @@ const Store = (() => {
       save();
       return q;
     },
-    update(id, changes) {
-      const q = byId('inquiries', id);
-      Object.assign(q, changes);
-      save();
-      return q;
-    }
+    update: (id, changes) => updateItem('inquiries', id, changes)
   };
 
   // ---------- Notifications ----------
+  /** Adds one notification and keeps only the newest ones per person, so storage doesn't fill up. */
+  function add(userId, text) {
+    db.notifications.push({ id: Utils.uid('nt'), userId, text, read: false, createdAt: new Date().toISOString() });
+    const mine = db.notifications.filter((n) => n.userId === userId);
+    if (mine.length > MAX_NOTIFICATIONS_PER_USER) {
+      const drop = new Set(mine.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, mine.length - MAX_NOTIFICATIONS_PER_USER).map((n) => n.id));
+      db.notifications = db.notifications.filter((n) => !drop.has(n.id));
+    }
+  }
+
   const notifications = {
     forUser: (userId) => db.notifications.filter((n) => n.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     unreadCount: (userId) => db.notifications.filter((n) => n.userId === userId && !n.read).length,
     /** text can be a plain string or { en, fil } */
     send(userId, text) {
-      db.notifications.push({ id: Utils.uid('nt'), userId, text, read: false, createdAt: new Date().toISOString() });
+      if (!userId) return;
+      add(userId, text);
       save();
     },
     sendToRole(role, text) {
-      db.users.filter((u) => u.role === role).forEach((u) => notifications.send(u.id, text));
+      db.users.filter((u) => u.role === role).forEach((u) => add(u.id, text));
+      save();
     },
     markAllRead(userId) {
       db.notifications.forEach((n) => { if (n.userId === userId) n.read = true; });
@@ -223,5 +306,11 @@ const Store = (() => {
 
   load();
 
-  return { reset, users, children, sessions, requests, notes, feedback, announcements, inquiries, notifications };
+  return {
+    reset,
+    /** false if the last change could not be saved in the browser. */
+    lastSaveOk: () => lastSaveOk,
+    /** true once if saved data was damaged and had to be repaired. */
+    takeRepairedFlag: () => { const r = repaired; repaired = false; return r; },
+    users, children, sessions, requests, notes, feedback, announcements, inquiries, notifications };
 })();

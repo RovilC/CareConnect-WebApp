@@ -199,6 +199,10 @@ const Landing = (() => {
       </section>`;
   }
 
+  /** Longest text allowed in each inquiry field. */
+  const LIMITS = { name: 80, childAge: 20, email: 120, phone: 20, message: 1000 };
+  let lastSent = { key: '', at: 0 };
+
   function formHTML() {
     return `
       <form id="inq-form" class="stack-sm" novalidate>
@@ -209,12 +213,12 @@ const Landing = (() => {
           </div>
         </fieldset>
         <div class="lp-form-grid">
-          <div class="field"><label class="label" for="inq-name">${esc(t('land.name'))}</label><input class="input" id="inq-name" name="name" autocomplete="name"></div>
-          <div class="field"><label class="label" for="inq-age">${esc(t('land.childAge'))}</label><input class="input" id="inq-age" name="childAge" placeholder="${esc(t('land.agePh'))}"></div>
-          <div class="field"><label class="label" for="inq-email">${esc(t('land.email'))}</label><input class="input" id="inq-email" name="email" type="email" autocomplete="email"></div>
-          <div class="field"><label class="label" for="inq-phone">${esc(t('land.phone'))}</label><input class="input" id="inq-phone" name="phone" type="tel" autocomplete="tel" placeholder="09xx xxx xxxx"></div>
+          <div class="field"><label class="label" for="inq-name">${esc(t('land.name'))}</label><input class="input" id="inq-name" name="name" autocomplete="name" maxlength="${LIMITS.name}"></div>
+          <div class="field"><label class="label" for="inq-age">${esc(t('land.childAge'))}</label><input class="input" id="inq-age" name="childAge" maxlength="${LIMITS.childAge}" placeholder="${esc(t('land.agePh'))}"></div>
+          <div class="field"><label class="label" for="inq-email">${esc(t('land.email'))}</label><input class="input" id="inq-email" name="email" type="email" autocomplete="email" maxlength="${LIMITS.email}"></div>
+          <div class="field"><label class="label" for="inq-phone">${esc(t('land.phone'))}</label><input class="input" id="inq-phone" name="phone" type="tel" autocomplete="tel" maxlength="${LIMITS.phone}" placeholder="09xx xxx xxxx"></div>
         </div>
-        <div class="field"><label class="label" for="inq-msg">${esc(t('land.message'))}</label><textarea class="input" id="inq-msg" name="message" placeholder="${esc(t('land.msgPh'))}"></textarea></div>
+        <div class="field"><label class="label" for="inq-msg">${esc(t('land.message'))}</label><textarea class="input" id="inq-msg" name="message" maxlength="${LIMITS.message}" placeholder="${esc(t('land.msgPh'))}"></textarea></div>
         <button class="btn btn-block lp-submit" type="submit">${esc(t('land.send'))} ${UI.icon('send', 18)}</button>
       </form>`;
   }
@@ -224,6 +228,7 @@ const Landing = (() => {
     root.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', (e) => {
       e.preventDefault();
       const target = root.querySelector('#' + b.dataset.scroll);
+      if (!target) return;
       if (b.dataset.topic) prefill(root, b.dataset.topic, b.dataset.program);
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
@@ -251,10 +256,26 @@ const Landing = (() => {
       if (!v.name) errors.name = 'form.required';
       if (!v.email) errors.email = 'form.required';
       else if (!Utils.isValidEmail(v.email)) errors.email = 'land.invalidEmail';
+      if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
       if (!v.message) errors.message = 'form.required';
+      Object.keys(LIMITS).forEach((k) => { if (!errors[k] && String(v[k] || '').length > LIMITS[k]) errors[k] = 'form.tooLong'; });
+      if (!TOPICS.includes(v.topic)) v.topic = 'other';
       if (!UI.showErrors(form, errors)) return;
 
+      // The same message sent twice within a minute (double tap, impatient click) is ignored.
+      const key = `${v.email.toLowerCase()}|${v.message}`;
+      if (key === lastSent.key && Date.now() - lastSent.at < 60000) { UI.toast(t('land.alreadySent')); return; }
+      const btn = form.querySelector('[type=submit]');
+      btn.disabled = true;
+
       Store.inquiries.create({ name: v.name, email: v.email, phone: v.phone, childAge: v.childAge, topic: v.topic, message: v.message });
+      if (!Store.lastSaveOk()) {
+        // Don't say "sent" if it wasn't saved.
+        btn.disabled = false;
+        UI.errorToast(t('land.sendFailed', { phone: CENTER.phone }), 8000);
+        return;
+      }
+      lastSent = { key, at: Date.now() };
       Store.notifications.sendToRole('admin', {
         en: `New inquiry from ${v.name}: ${I18n.t('inq.topic.' + v.topic)}`,
         fil: `Bagong tanong mula kay ${v.name}: ${I18n.t('inq.topic.' + v.topic)}`

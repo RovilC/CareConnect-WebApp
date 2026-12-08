@@ -31,13 +31,66 @@ const App = (() => {
 
   function go(role, page) { location.hash = `#/${role}/${page}`; }
 
+  /* ---------- Banners at the top (offline, storage problems) ---------- */
+  let saveFailed = false;
+  function bannersHTML() {
+    const out = [];
+    if (!navigator.onLine) out.push(`<div class="app-banner" id="offline-banner" role="status">${esc(t('common.offline'))}</div>`);
+    if (!SafeStorage.available) out.push(`<div class="app-banner danger" role="alert">${esc(t('error.storageBlocked'))}</div>`);
+    else if (saveFailed) out.push(`<div class="app-banner danger" role="alert">${esc(t('error.storageFull'))}</div>`);
+    return out.join('');
+  }
+  /** Updates only the banners, so a half-typed form isn't wiped when the connection drops. */
+  function refreshBanners() {
+    const holder = document.getElementById('banners');
+    if (holder) holder.innerHTML = bannersHTML();
+  }
+
+  /* ---------- "Something went wrong" screen ---------- */
+  function showErrorScreen(err) {
+    console.error(err);
+    const app = document.getElementById('app');
+    if (!app) return;
+    let user = null;
+    try { user = Auth.currentUser(); } catch (e) { /* ignore */ }
+    app.innerHTML = `
+      <main class="main">
+        <div class="card error-screen" role="alert">
+          <h1>${esc(t('error.title'))}</h1>
+          <p class="muted" style="margin-top:8px">${esc(t('error.body'))}</p>
+          <div class="btn-row">
+            <button class="btn" id="err-home">${esc(t('error.home'))}</button>
+            <button class="btn btn-outline" id="err-reset">${esc(t('profile.resetData'))}</button>
+          </div>
+        </div>
+      </main>`;
+    app.querySelector('#err-home').addEventListener('click', () => {
+      location.hash = user ? `#/${user.role}/home` : '';
+      location.reload();
+    });
+    app.querySelector('#err-reset').addEventListener('click', () => {
+      try { Store.reset(); } catch (e) { SafeStorage.remove('careconnect-db-v1'); }
+      Auth.logout();
+      location.hash = '';
+      location.reload();
+    });
+  }
+
   function render() {
+    try {
+      renderPage();
+    } catch (err) {
+      showErrorScreen(err);
+    }
+  }
+
+  function renderPage() {
     const app = document.getElementById('app');
     document.documentElement.lang = I18n.lang === 'fil' ? 'fil' : 'en';
     const user = Auth.currentUser();
 
     if (!user) {
-      app.innerHTML = SharedViews.login.render();
+      app.innerHTML = `<div id="banners">${bannersHTML()}</div>` + SharedViews.login.render();
       SharedViews.login.mount(app);
       document.title = 'CareConnect · ' + t('auth.signIn');
       return;
@@ -51,6 +104,7 @@ const App = (() => {
 
     const views = PAGES()[role];
     const view = page === 'profile' ? SharedViews.profile : views[page];
+    if (!view) { go(user.role, 'home'); return; }
     const unread = Store.notifications.unreadCount(user.id);
     const pendingCount = role === 'admin' ? Store.requests.pending().length : 0;
     const navLabel = NAV[role].find(([p]) => p === page)[1];
@@ -60,7 +114,7 @@ const App = (() => {
     const fab = view.fab ? view.fab(user) : null;
 
     app.innerHTML = `
-      ${navigator.onLine ? '' : `<div class="offline-banner">${esc(t('common.offline'))}</div>`}
+      <div id="banners">${bannersHTML()}</div>
       <header class="topbar">
         <div class="topbar-row">
           <button class="icon-btn menu-btn" id="menu-btn" aria-label="${esc(t('nav.menu'))}" aria-expanded="false" aria-controls="topnav">${UI.icon('menu')}</button>
@@ -109,8 +163,21 @@ const App = (() => {
     </div>`;
   }
 
+  /** True if a text box on the page has something typed that isn't saved yet. */
+  function hasUnsavedInput() {
+    return [...document.querySelectorAll('#app textarea, #app input')].some((el) =>
+      !['button', 'checkbox', 'radio', 'submit', 'hidden', 'password'].includes(el.type) && !el.readOnly &&
+      el.id !== 'acc-search' && el.value !== el.defaultValue);
+  }
+
   function mountLangToggle(root) {
-    root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+    root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.lang === I18n.lang) return;
+      // Switching language redraws the page; don't lose what someone typed without asking.
+      if (hasUnsavedInput()) {
+        const ok = await UI.confirmDialog({ title: t('error.unsavedTitle'), message: t('error.unsavedBody'), confirmLabel: t('error.discard'), danger: true });
+        if (!ok) return;
+      }
       I18n.setLang(b.dataset.lang);
       render();
     }));
@@ -118,10 +185,12 @@ const App = (() => {
 
   function mountShell(app, user) {
     mountLangToggle(app);
+    // Reload the page after signing out, so nothing from this person
+    // (AI chat, selected child, filters) is left in memory for the next person.
     const logout = () => {
       Auth.logout();
       location.hash = '';
-      render();
+      location.reload();
     };
     app.querySelector('#logout-btn').addEventListener('click', logout);
     app.querySelector('#logout-btn-menu').addEventListener('click', logout);
@@ -159,11 +228,33 @@ const App = (() => {
     });
   }
 
-  function start() {
-    window.addEventListener('hashchange', render);
-    window.addEventListener('online', render);
-    window.addEventListener('offline', render);
+  /** Re-render only when it won't throw away what someone is typing. */
+  function renderIfIdle() {
+    const a = document.activeElement;
+    const typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'submit'].includes(a.type)));
+    if (UI.modalOpen() || typing) return;
     render();
+  }
+
+  function start() {
+    // Anything that goes wrong later shows a message instead of silently doing nothing.
+    window.addEventListener('error', (e) => {
+      console.error(e.error || e.message);
+      UI.errorToast(t('error.generic'));
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      console.error(e.reason);
+      UI.errorToast(t('error.generic'));
+    });
+
+    window.addEventListener('hashchange', render);
+    window.addEventListener('online', refreshBanners);
+    window.addEventListener('offline', refreshBanners);
+    window.addEventListener('cc-save-failed', () => { if (!saveFailed) { saveFailed = true; refreshBanners(); } });
+    // Data changed in another tab: show it here too (unless the person is in the middle of typing).
+    window.addEventListener('cc-data-changed', renderIfIdle);
+    render();
+    if (Store.takeRepairedFlag()) UI.errorToast(t('error.repaired'), 8000);
 
     // Register the service worker (makes the app installable and work offline).
     // Service workers only run on http(s), not when opening the file directly.
@@ -172,7 +263,7 @@ const App = (() => {
     }
   }
 
-  return { start, render, go, langToggle, mountLangToggle };
+  return { start, render, go, langToggle, mountLangToggle, hasUnsavedInput };
 })();
 
 App.start();

@@ -53,14 +53,16 @@ const UI = (() => {
   const aiBadge = (label) => `<span class="badge badge-ai">${icon('spark', 12)} ${esc(label || 'AI')}</span>`;
 
   // ---------- Toast ----------
-  function toast(message, ms = 3200) {
+  function toast(message, ms = 3200, kind = '') {
+    const root = document.getElementById('toast-root');
+    if (!root) return;
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast' + (kind ? ' toast-' + kind : '');
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     el.textContent = message;
-    document.getElementById('toast-root').appendChild(el);
+    root.appendChild(el);
     setTimeout(() => el.remove(), ms);
   }
-
   // ---------- Modal ----------
   let lastFocus = null;
   /**
@@ -127,20 +129,34 @@ const UI = (() => {
   /** Shows error messages under fields. errors = { fieldName: 'i18n.key' } */
   function showErrors(form, errors) {
     form.querySelectorAll('.error-text[data-for]').forEach((e) => e.remove());
-    form.querySelectorAll('.invalid').forEach((e) => e.classList.remove('invalid'));
+    form.querySelectorAll('.invalid').forEach((e) => { e.classList.remove('invalid'); e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
     Object.entries(errors).forEach(([name, key]) => {
       const input = form.querySelector(`[name="${name}"]`);
-      if (!input) return;
-      input.classList.add('invalid');
-      input.setAttribute('aria-invalid', 'true');
       const msg = document.createElement('div');
       msg.className = 'error-text';
       msg.dataset.for = name;
       msg.textContent = t(key);
-      input.closest('.field').appendChild(msg);
+      if (!input) {
+        // No field with that name: show the message at the top of the form so it isn't lost.
+        msg.setAttribute('role', 'alert');
+        form.prepend(msg);
+        return;
+      }
+      input.classList.add('invalid');
+      input.setAttribute('aria-invalid', 'true');
+      const id = `err-${name}-${Math.random().toString(36).slice(2, 6)}`;
+      msg.id = id;
+      input.setAttribute('aria-describedby', id);
+      (input.closest('.field') || input.parentElement).appendChild(msg);
     });
-    const firstBad = form.querySelector('.invalid');
+    const firstBad = form.querySelector('.invalid:not([type=hidden])');
     if (firstBad) firstBad.focus();
+    else if (form.querySelector('.invalid[type=hidden]')) {
+      // e.g. "pick at least one program": focus the first checkbox near the message
+      const near = form.querySelector('.invalid[type=hidden]').closest('.field');
+      const box = near && near.querySelector('input:not([type=hidden])');
+      if (box) box.focus();
+    }
     return Object.keys(errors).length === 0;
   }
 
@@ -236,3 +252,30 @@ const UI = (() => {
 
   return { icon, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
 })();
+
+/* ---------- Error-message helpers (kept outside the block above on purpose,
+   so this file merges cleanly with other changes to UI's list). ---------- */
+Object.assign(UI, {
+  /** Red message that stays a bit longer. */
+  errorToast(message, ms = 6000) { UI.toast(message, ms, 'error'); },
+
+  /** Shows the success message only if the change was really saved in the browser.
+      Returns true when saved. */
+  savedToast(message) {
+    if (Store.lastSaveOk()) { UI.toast(message); return true; }
+    UI.errorToast(I18n.t('error.notSaved'), 8000);
+    return false;
+  },
+
+  /** For buttons on items that were removed or changed in another tab meanwhile. */
+  goneToast() {
+    UI.errorToast(I18n.t('error.gone'));
+    App.render();
+  },
+
+  /** Is a pop-up dialog open right now? */
+  modalOpen() {
+    const r = document.getElementById('modal-root');
+    return !!(r && r.innerHTML.trim());
+  }
+});

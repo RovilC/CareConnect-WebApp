@@ -17,7 +17,8 @@
 
 const AI_CONFIG = {
   mode: 'mock',                      // change to 'live' after deploying the serverless function
-  endpoint: '/.netlify/functions/ai' // URL of your serverless function
+  endpoint: '/.netlify/functions/ai', // URL of your serverless function
+  timeoutMs: 15000                     // give up on the AI after 15 seconds
 };
 
 const AI = (() => {
@@ -25,16 +26,43 @@ const AI = (() => {
   const L = () => I18n.lang;
   const progName = (code) => (PROGRAMS.find((p) => p.code === code) || {}).name || code;
 
-  /** Sends a prompt to the serverless function. Only used in 'live' mode. */
+  /** Sends a prompt to the serverless function. Only used in 'live' mode.
+      Always returns a non-empty string, or throws. */
   async function callLLM(system, prompt) {
-    const res = await fetch(AI_CONFIG.endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system, prompt })
-    });
-    if (!res.ok) throw new Error('AI request failed: ' + res.status);
-    const data = await res.json();
-    return data.text;
+    if (!navigator.onLine) throw new Error('offline');
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), AI_CONFIG.timeoutMs) : null;
+    try {
+      const res = await fetch(AI_CONFIG.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ system, prompt }),
+        signal: controller ? controller.signal : undefined
+      });
+      if (!res.ok) throw new Error('AI request failed: ' + res.status);
+      const data = await res.json();
+      if (!data || typeof data.text !== 'string' || !data.text.trim()) throw new Error('AI sent an empty answer');
+      return data.text.trim();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** Tries the real AI; if it fails (offline, timeout, bad answer), uses the built-in rules
+      so the feature still works. `fallbackUsed` tells the screen to say so. */
+  let fallbackUsed = false;
+  async function liveOrFallback(liveFn, mockFn) {
+    fallbackUsed = false;
+    if (AI_CONFIG.mode !== 'live') {
+      return mockFn();
+    }
+    try {
+      return await liveFn();
+    } catch (e) {
+      console.warn('AI unavailable, using basic answers instead:', e);
+      fallbackUsed = true;
+      return mockFn();
+    }
   }
 
   /* ---------------------------------------------------------
@@ -53,22 +81,22 @@ const AI = (() => {
         therapist: (Store.users.get(s.therapistId) || {}).name, status: s.status
       }));
       const summary = Store.notes.latestApprovedForChild(c.id);
-      return { name: c.firstName, programs: c.programs.map(progName), upcoming, latestSummary: summary ? summary.summary : null };
+      return { name: c.firstName, programs: (c.programs || []).map(progName), upcoming, latestSummary: summary ? summary.summary : null };
     });
   }
 
   async function chat(message, user) {
-    if (AI_CONFIG.mode === 'live') {
-      const system = `You are the CareConnect assistant for ${CENTER.name}, a child therapy center in the Philippines.
+    return liveOrFallback(() => liveChat(message, user), async () => { await wait(500); return mockChat(message, user); });
+  }
+
+  function liveChat(message, user) {
+    const system = `You are the CareConnect assistant for ${CENTER.name}, a child therapy center in the Philippines.
 Answer the parent briefly and kindly in ${L() === 'fil' ? 'Filipino (Tagalog)' : 'English'}.
 Use ONLY the facts given. If you don't know, tell them to contact the center at ${CENTER.phone}.
 Never give medical advice or diagnoses; suggest asking their child's therapist instead.
 To cancel or request sessions, tell them to use the Schedule page (cancel at least ${CENTER.cancelCutoffHours} hours before).`;
-      const facts = { today: Utils.today(), center: CENTER, programs: PROGRAMS.map((p) => ({ name: p.name, about: p.desc.en })), children: parentContext(user) };
-      return callLLM(system, `FACTS:\n${JSON.stringify(facts)}\n\nPARENT: ${message}`);
-    }
-    await wait(500);
-    return mockChat(message, user);
+    const facts = { today: Utils.today(), center: CENTER, programs: PROGRAMS.map((p) => ({ name: p.name, about: p.desc.en })), children: parentContext(user) };
+    return callLLM(system, `FACTS:\n${JSON.stringify(facts)}\n\nPARENT: ${message}`);
   }
 
   function mockChat(message, user) {
@@ -77,7 +105,11 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
     const kids = Store.children.ofParent(user.id);
     const named = kids.filter((c) => m.includes(c.firstName.toLowerCase()));
     const targets = named.length ? named : kids;
-    const has = (...words) => words.some((w) => m.includes(w));
+    // Match words from their start, so "which" doesn't count as "hi" and "this" doesn't count as "hi".
+    const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const has = (...words) => words.some((w) => new RegExp('(^|[^a-z\u00C0-\u024F])' + escapeRe(w)).test(m));
+    // Whole words only (for short words like "hi").
+    const hasWord = (...words) => words.some((w) => new RegExp('(^|[^a-z])' + escapeRe(w) + '($|[^a-z])').test(m));
 
     if (has('medicine', 'gamot', 'diagnos', 'sick', 'sakit', 'fever', 'lagnat', 'therapy plan', 'medical')) {
       return fil
@@ -114,7 +146,7 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
       return list.map((p) => `${p.name}: ${p.desc[L()]}`).join('\n\n');
     }
 
-    if (has('therapist', 'teacher', 'sino', 'who')) {
+    if (has('therapist', 'teacher', 'sino') || hasWord('who')) {
       return targets.map((c) => {
         const ids = [...new Set(Store.sessions.ofChild(c.id).map((s) => s.therapistId))];
         const names = ids.map((id) => (Store.users.get(id) || {}).name).filter(Boolean).join(', ');
@@ -122,13 +154,14 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
       }).join('\n');
     }
 
-    if (has('hour', 'open', 'oras', 'bukas', 'address', 'where', 'saan', 'contact', 'phone', 'number', 'numero', 'tawag')) {
+    // ("bukas" means both "open" and "tomorrow"; it is treated as "tomorrow" below.)
+    if (has('hour', 'open', 'oras', 'address', 'where', 'saan', 'contact', 'phone', 'number', 'numero', 'tawag')) {
       return fil
         ? `Bukas ang center Lunes hanggang Sabado, ${Utils.formatTime(CENTER.openTime)} hanggang ${Utils.formatTime(CENTER.closeTime)}. Maaari kang tumawag sa ${CENTER.phone}.`
         : `The center is open Monday to Saturday, ${Utils.formatTime(CENTER.openTime)} to ${Utils.formatTime(CENTER.closeTime)}. You can call ${CENTER.phone}.`;
     }
 
-    if (has('next', 'susunod', 'kailan', 'when', 'schedule', 'iskedyul', 'session', 'sesyon', 'today', 'ngayon', 'tomorrow', 'bukas')) {
+    if (has('next', 'susunod', 'kailan', 'when', 'what time', 'what day', 'which day', 'attend', 'pasok', 'schedule', 'iskedyul', 'session', 'sesyon', 'today', 'ngayon', 'tomorrow', 'bukas')) {
       return targets.map((c) => {
         const next = Store.sessions.upcomingOfChild(c.id)[0];
         if (!next) return fil ? `Walang paparating na sesyon si ${c.firstName}.` : `${c.firstName} has no upcoming sessions.`;
@@ -140,7 +173,7 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
       }).join('\n');
     }
 
-    if (has('hi', 'hello', 'kumusta', 'good morning', 'good afternoon', 'magandang', 'thank', 'salamat')) {
+    if (hasWord('hi', 'hey', 'hello', 'kumusta', 'good morning', 'good afternoon', 'magandang', 'thanks', 'thank you', 'salamat')) {
       return fil ? 'Walang anuman! Ano pa ang maitutulong ko?' : 'Happy to help! What else would you like to know?';
     }
 
@@ -155,14 +188,17 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
      summary for parents. The therapist must approve it first.
      --------------------------------------------------------- */
   async function summarize({ noteText, child, therapist, program }) {
-    if (AI_CONFIG.mode === 'live') {
-      const system = `You write short, warm progress updates for parents of children in therapy.
+    return liveOrFallback(
+      () => liveSummary({ noteText, child, therapist, program }),
+      async () => { await wait(900); return mockSummary({ noteText, child, therapist, program }); }
+    );
+  }
+
+  function liveSummary({ noteText, child, therapist, program }) {
+    const system = `You write short, warm progress updates for parents of children in therapy.
 Write 3-4 simple sentences in ${L() === 'fil' ? 'Filipino (Tagalog)' : 'English'}. No jargon, no diagnosis, no medical advice.
 Mention one thing that went well, one thing still being worked on, and end with one simple at-home activity.`;
-      return callLLM(system, `Child: ${child.firstName}\nProgram: ${progName(program)}\nTherapist: ${therapist.name}\nTherapist notes: ${noteText}`);
-    }
-    await wait(900);
-    return mockSummary({ noteText, child, therapist, program });
+    return callLLM(system, `Child: ${child.firstName}\nProgram: ${progName(program)}\nTherapist: ${therapist.name}\nTherapist notes: ${noteText}`);
   }
 
   function mockSummary({ noteText, child, therapist, program }) {
@@ -173,7 +209,8 @@ Mention one thing that went well, one thing still being worked on, and end with 
       .replace(/\bx(\d+)\b/gi, '$1 times')
       .replace(/\bw\//gi, 'with ')
       .replace(/\s+/g, ' ').trim();
-    const parts = noteText.split(/(?<=\.)\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+    // Split into sentences. (No regex "lookbehind" here: older iPhones can't read it.)
+    const parts = noteText.replace(/\.\s+/g, '.\n').split(/\n+/).map((s) => s.trim()).filter(Boolean);
     const homeIdx = parts.findIndex((p) => /^home\s*:/i.test(p));
     const home = homeIdx >= 0 ? clean(parts.splice(homeIdx, 1)[0].replace(/^home\s*:\s*/i, '')).replace(/\.$/, '') : '';
     const points = parts.slice(0, 3).map((p) => clean(p).replace(/\.$/, '')).map((p) => p.charAt(0).toLowerCase() + p.slice(1));
@@ -196,18 +233,29 @@ Mention one thing that went well, one thing still being worked on, and end with 
      --------------------------------------------------------- */
   async function rankSlots({ slots, childId, program }) {
     if (!slots.length) return [];
-    if (AI_CONFIG.mode === 'live') {
-      const history = Store.sessions.ofChild(childId).filter((s) => s.program === program).map((s) => ({ date: s.date, start: s.start, therapistId: s.therapistId }));
-      const loads = {};
-      slots.forEach((s) => { loads[s.therapistId] = Scheduling.therapistLoad(s.therapistId, s.date); });
-      const system = `You help schedule therapy sessions. Pick the best 3 slots from SLOTS. Prefer the child's usual time and therapist, sooner dates, and therapists with lighter weekly load.
+    return liveOrFallback(
+      () => liveRank({ slots, childId, program }),
+      async () => { await wait(700); return mockRank({ slots, childId, program }); }
+    );
+  }
+
+  async function liveRank({ slots, childId, program }) {
+    const history = Store.sessions.ofChild(childId).filter((s) => s.program === program).map((s) => ({ date: s.date, start: s.start, therapistId: s.therapistId }));
+    const loads = {};
+    slots.forEach((s) => { loads[s.therapistId] = Scheduling.therapistLoad(s.therapistId, s.date); });
+    const system = `You help schedule therapy sessions. Pick the best 3 slots from SLOTS. Prefer the child's usual time and therapist, sooner dates, and therapists with lighter weekly load.
 Reply ONLY with JSON: [{"index": number, "reason": "one short sentence in ${L() === 'fil' ? 'Filipino' : 'English'}"}]`;
-      const text = await callLLM(system, JSON.stringify({ slots: slots.slice(0, 40), history, therapistLoads: loads }));
-      const picks = JSON.parse(text.replace(/```json|```/g, ''));
-      return picks.map((p) => ({ ...slots[p.index], reason: p.reason })).filter((s) => s.date);
-    }
-    await wait(700);
-    return mockRank({ slots, childId, program });
+    const text = await callLLM(system, JSON.stringify({ slots: slots.slice(0, 40), history, therapistLoads: loads }));
+    const offered = slots.slice(0, 40);
+    const picks = JSON.parse(text.replace(/```json|```/g, '').trim()); // bad JSON throws -> basic ranking is used
+    if (!Array.isArray(picks)) throw new Error('AI ranking was not a list');
+    const used = new Set();
+    const ranked = picks
+      .filter((p) => p && Number.isInteger(p.index) && p.index >= 0 && p.index < offered.length && !used.has(p.index) && used.add(p.index))
+      .slice(0, 3)
+      .map((p) => ({ ...offered[p.index], reason: String(p.reason || '').slice(0, 160) || (L() === 'fil' ? 'Walang banggaan' : 'No conflicts') }));
+    if (!ranked.length) throw new Error('AI picked no valid slots');
+    return ranked;
   }
 
   function mockRank({ slots, childId, program }) {
@@ -248,5 +296,5 @@ Reply ONLY with JSON: [{"index": number, "reason": "one short sentence in ${L() 
   }
   const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  return { chat, summarize, rankSlots };
+  return { chat, summarize, rankSlots, usedFallback: () => fallbackUsed };
 })();

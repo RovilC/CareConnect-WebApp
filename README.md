@@ -90,6 +90,7 @@ index.html              Single page. Loads all scripts in order.
 manifest.json, sw.js    PWA: install and offline support
 css/styles.css          All styles (brand green, responsive rules)
 js/
+  storage.js            Safe localStorage wrapper (never throws)
   i18n.js               English + Filipino text
   utils.js              Dates, escaping, calendar file, small helpers
   data.js               SAMPLE DATA (seed), center info, programs
@@ -109,6 +110,16 @@ serverless-example/     Example AI proxy for later (not used yet)
 
 Each screen is an object with `render(user)`, which returns HTML, and `mount(element, user)`, which adds button clicks. URLs look like `#/parent/schedule`.
 
+### How errors are handled
+
+- **Storage.** Always use `SafeStorage` (js/storage.js), never `localStorage` directly. If the browser blocks storage, the app still runs and shows a banner.
+- **Saving.** `Store` checks saved data when it loads and repairs or resets damaged data. If a save fails (storage full), a banner appears, and `UI.savedToast(...)` shows an error instead of the success message. Use `UI.savedToast` after any change.
+- **Missing items.** `Store.*.update()` returns `null` if the item no longer exists. Call `UI.goneToast()` in that case.
+- **Crashes.** If a page throws an error, `App.render()` shows a "Something went wrong" screen with "Back to home" and "Reset demo data".
+- **Two tabs.** A change saved in one tab is loaded in the other, so tabs don't overwrite each other.
+- **AI.** In live mode, if the AI is offline, slow (15 s) or sends a bad answer, the built-in rules answer instead and the screen says so.
+- **Dates.** "Today" and the 24-hour cancel rule use the center's time zone (Asia/Manila), whatever the phone is set to.
+
 ---
 
 ## Next steps
@@ -121,4 +132,6 @@ Each screen is an object with `render(user)`, which returns HTML, and `mount(ele
 ## Notes
 
 - Demo passwords are stored as plain text because there's no server yet. A real system must not do this.
+- All data, including inquiries from the public page, lives in each visitor's own browser until there's a database. An inquiry sent from a parent's phone does not reach the admin's computer yet.
+- The demo password reset says whether an email has an account and shows the code on screen. A real login service should do neither.
 - Children's names and diagnoses in `data.js` are made up.

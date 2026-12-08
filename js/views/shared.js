@@ -51,6 +51,14 @@ const SharedViews = (() => {
       const form = root.querySelector('#login-form');
       const errorBox = root.querySelector('#login-error');
 
+      // Signed out because the admin deactivated the account: say why.
+      const reason = SafeStorage.get('cc-signout-reason', 'session');
+      if (reason) {
+        SafeStorage.remove('cc-signout-reason', 'session');
+        errorBox.textContent = t(reason);
+        errorBox.classList.remove('hidden');
+      }
+
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const { email, password, remember } = UI.formValues(form);
@@ -60,8 +68,9 @@ const SharedViews = (() => {
           errorBox.classList.remove('hidden');
           return;
         }
+        // Reload so the new person starts with a clean page (nothing left from the last user).
         location.hash = `#/${result.user.role}/home`;
-        App.render();
+        location.reload();
       });
 
       root.querySelectorAll('[data-email]').forEach((b) => b.addEventListener('click', () => {
@@ -116,11 +125,18 @@ const SharedViews = (() => {
           const { code, password, confirm } = UI.formValues(s2);
           const r = Auth.resetPassword(code, password, confirm);
           if (!r.ok) {
+            if (r.error === 'auth.errExpired' || r.error === 'auth.errTooManyTries') {
+              // The code can't be used any more: go back to step 1 to get a new one.
+              s2.reset();
+              s2.classList.add('hidden');
+              s1.classList.remove('hidden');
+              return UI.showErrors(s1, { email: r.error });
+            }
             const field = r.error === 'auth.errCode' ? 'code' : r.error === 'auth.errPwMatch' ? 'confirm' : 'password';
             return UI.showErrors(s2, { [field]: r.error });
           }
           close();
-          UI.toast(t('auth.resetDone'));
+          UI.savedToast(t('auth.resetDone'));
         });
       }
     });
@@ -148,7 +164,7 @@ const SharedViews = (() => {
           ${kids.length ? `<div class="card"><h3 style="margin-bottom:8px">${esc(t('profile.children'))}</h3>
             ${kids.map((c) => `<div class="list-item"><div><strong>${esc(Store.children.fullName(c))}</strong>
               <div class="muted small">${esc(t('common.age', { n: Utils.ageFromBirthday(c.birthday) }))}</div></div>
-              <div class="row">${c.programs.map(UI.programBadge).join('')}</div></div>`).join('')}</div>` : ''}
+              <div class="row">${(c.programs || []).map(UI.programBadge).join('')}</div></div>`).join('')}</div>` : ''}
         </div>
         <div class="card">
           <h3>${esc(t('profile.demoData'))}</h3>
@@ -166,7 +182,7 @@ const SharedViews = (() => {
         Store.reset();
         Auth.logout();
         location.hash = '';
-        App.render();
+        location.reload();
       });
     }
   };
@@ -193,7 +209,7 @@ const SharedViews = (() => {
           if (!UI.showErrors(form, errors)) return;
           Store.users.update(user.id, v);
           close();
-          UI.toast(t('profile.saved'));
+          UI.savedToast(t('profile.saved'));
           App.render();
         };
         el.querySelector('#pf-save').addEventListener('click', submit);
@@ -214,15 +230,18 @@ const SharedViews = (() => {
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="cp-save">${esc(t('common.save'))}</button>`,
       onMount(el, close) {
         const form = el.querySelector('#cp');
-        el.querySelector('#cp-save').addEventListener('click', () => {
+        const submit = () => {
           const v = UI.formValues(form);
           if (v.old !== user.password) return UI.showErrors(form, { old: 'auth.errWrongCurrent' });
           const err = Auth.validatePassword(v.password, v.confirm);
           if (err) return UI.showErrors(form, { [err === 'auth.errPwMatch' ? 'confirm' : 'password']: err });
+          if (v.password === v.old) return UI.showErrors(form, { password: 'auth.errPwSame' });
           Store.users.update(user.id, { password: v.password });
           close();
-          UI.toast(t('auth.resetDone'));
-        });
+          UI.savedToast(t('auth.resetDone'));
+        };
+        el.querySelector('#cp-save').addEventListener('click', submit);
+        form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
       }
     });
   }

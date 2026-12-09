@@ -306,6 +306,7 @@ const Store = (() => {
       return db.children.filter((c) => ids.has(c.id));
     },
     fullName: (c) => (c ? `${c.firstName} ${c.lastName}` : ''),
+    update: (id, changes) => updateItem('children', id, changes),
     create(data) {
       const child = { id: Utils.uid('c'), ...data };
       db.children.push(child);
@@ -359,6 +360,16 @@ const Store = (() => {
     ofTherapist: (therapistId) => db.notes.filter((n) => n.therapistId === therapistId),
     /** The newest summary a therapist approved for parents. While a therapist edits an
         approved summary, parents keep seeing the last approved text. */
+    /** Every summary parents may see for this child, newest first (progress history). */
+    approvedForChild(childId) {
+      return db.notes
+        .filter((n) => n.childId === childId && (n.approvedSummary || n.summaryStatus === 'approved'))
+        .map((n) => {
+          const s = byId('sessions', n.sessionId) || {};
+          return { ...n, summary: n.approvedSummary || n.summary, approvedAt: n.approvedAt || n.createdAt || '', date: s.date || '', program: s.program || '' };
+        })
+        .sort((a, b) => (b.date || b.approvedAt).localeCompare(a.date || a.approvedAt));
+    },
     latestApprovedForChild(childId) {
       const shown = db.notes
         .filter((n) => n.childId === childId && (n.approvedSummary || n.summaryStatus === 'approved'))

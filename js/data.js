@@ -141,6 +141,16 @@ function buildSeedData() {
       summaryStatus: 'approved', createdAt: now
     });
   }
+  // Two older summaries for Liam, so the progress history has something to show.
+  const LIAM_OLDER = [
+    { text: 'Matched 8/10 picture cards. Waited for turn with timer x3. Short protest at cleanup, recovered in 1 min. Home: matching game with family photos.',
+      summary: 'Liam matched most of his picture cards today and waited for his turn three times using the timer. Clean-up time was a little hard, but he calmed down quickly. At home, try a matching game using family photos.' },
+    { text: 'New words: "more", "open". Pointed to request toy x4. Sat at table 8 min. Home: offer two choices at snack and wait for him to point.',
+      summary: 'Liam used two new words today, "more" and "open", and pointed to ask for toys four times. He sat at the table for eight minutes. At home, offer him two snack choices and wait for him to point to one.' }
+  ];
+  liamLastWeek.slice(1, 3).forEach((s, i) => {
+    notes.push({ id: Utils.uid('n'), sessionId: s.id, childId: 'c_liam', therapistId: s.therapistId, ...LIAM_OLDER[i], summaryStatus: 'approved', createdAt: now });
+  });
   const sofiaPast = sessions.filter((s) => s.childId === 'c_sofia' && s.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
   if (sofiaPast[0]) {
     notes.push({

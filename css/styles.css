@@ -666,3 +666,33 @@ table.table { width: 100%; border-collapse: collapse; min-width: 640px; }
 .fab-wrap { transition: transform .25s ease, opacity .25s ease; }
 .fab-wrap.fab-hidden { transform: translateY(120px); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .fab-wrap { transition: none; } }
+
+/* ---------- Accounts: edit buttons, child chips, cards on phones ---------- */
+.chip-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #DCE5D8; background: #F6F9F4; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; color: inherit; }
+.chip-btn:hover { border-color: var(--green-500); color: var(--green-700); }
+.acc-name { white-space: nowrap; }
+.acc-name .badge { margin-left: 8px; }
+@media (max-width: 760px) {
+  table.acc-table { min-width: 0; }
+  .acc-table, .acc-table tbody, .acc-table tr, .acc-table td { display: block; width: 100%; box-sizing: border-box; }
+  .acc-table thead { display: none; }
+  .table-wrap:has(.acc-table) { background: transparent; box-shadow: none; border: 0; overflow: visible; }
+  .acc-table tr { background: #fff; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); border: 1px solid #E8EEE5; padding: 14px 16px; margin-bottom: 12px; }
+  .acc-table td { border: 0; padding: 4px 0; min-width: 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .acc-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 13px; flex-shrink: 0; }
+  .acc-table td.acc-name { font-size: 17px; padding-bottom: 8px; justify-content: flex-start; }
+  .acc-table td.acc-name::before { display: none; }
+  .acc-table td.acc-email { overflow-wrap: anywhere; text-align: right; }
+  .acc-table td > .row { justify-content: flex-end; }
+  .acc-table td.acc-actions { padding-top: 10px; border-top: 1px solid #EEF2EF; margin-top: 6px; }
+  .acc-table td.acc-actions .btn-row { width: 100%; }
+}
+
+/* ---------- Progress history ---------- */
+.ph-list { display: flex; flex-direction: column; gap: 12px; }
+.ph-month { margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.ph-entry { border-left: 3px solid var(--green-500); background: #F6F9F4; border-radius: 0 12px 12px 0; padding: 10px 14px; }
+.ph-entry p { margin: 6px 0 0; line-height: 1.6; }
+
+/* ---------- Reschedule ---------- */
+.resched-from { display: flex; flex-direction: column; gap: 2px; background: #F6F9F4; border-radius: 12px; padding: 10px 14px; }

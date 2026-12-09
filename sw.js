@@ -7,7 +7,7 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v6';
+const CACHE_VERSION = 'careconnect-v7';
 const APP_FILES = [
   './',
   './index.html',
@@ -19,6 +19,10 @@ const APP_FILES = [
   './js/vendor/firebase/firebase-app-compat.js',
   './js/vendor/firebase/firebase-auth-compat.js',
   './js/vendor/firebase/firebase-firestore-compat.js',
+  './js/vendor/firebase/firebase-app.js',
+  './js/vendor/firebase/firebase-ai.js',
+  './js/vendor/firebase/firebase-app-check.js',
+  './js/ai-firebase.mjs',
   './js/i18n.js',
   './js/utils.js',
   './js/data.js',

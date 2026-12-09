@@ -35,3 +35,15 @@ const FIREBASE_CONFIG = {
    Keep true for the class demo (run tools/seed.js so those accounts exist in
    Firebase too). Set to false before real families use the app. */
 const SHOW_DEMO_ACCOUNTS = true;
+
+/* ---------- Real AI (Gemini through Firebase AI Logic) ----------
+   Turn it on in Firebase console > AI Services > AI Logic > Get started,
+   and pick the "Gemini Developer API" (free, no credit card).
+   Without a cloud config, the AI uses its built-in sample answers. */
+const AI_MODEL = 'gemini-3.5-flash-lite'; // fast, free-tier model; see firebase.google.com/docs/ai-logic/models
+
+/* AI Logic is protected by App Check, so only this website can use your free
+   AI quota. Paste the reCAPTCHA Enterprise site key from
+   Firebase console > App Check > Apps > your web app. Leave '' to skip App Check
+   (only if App Check is NOT enforced for AI Logic). */
+const APP_CHECK_SITE_KEY = '';

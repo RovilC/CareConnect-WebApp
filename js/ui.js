@@ -233,9 +233,33 @@ const UI = (() => {
         </button>
       </div>`;
   }
+  /* The + button slides away while scrolling down (so it never covers a link
+     like "See all") and comes back when scrolling up or after a short stop.
+     One listener for the whole app, because the button is redrawn on every page. */
+  let fabScrollReady = false;
+  function watchFabScroll() {
+    if (fabScrollReady) return;
+    fabScrollReady = true;
+    let lastY = window.scrollY;
+    let timer = null;
+    const show = (on) => {
+      const wrap = document.getElementById('fab-wrap');
+      if (wrap && !wrap.classList.contains('open')) wrap.classList.toggle('fab-hidden', !on);
+    };
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      if (y > lastY + 4) show(false);
+      else if (y < lastY - 4) show(true);
+      lastY = y;
+      clearTimeout(timer);
+      timer = setTimeout(() => show(true), 900);
+    }, { passive: true });
+  }
+
   function mountFab(root, actions) {
     const btn = root.querySelector('#fab');
     if (!btn) return;
+    watchFabScroll();
     if (actions.length === 1) { btn.addEventListener('click', () => actions[0].run()); return; }
     const menu = root.querySelector('#fab-menu');
     const wrap = root.querySelector('#fab-wrap');

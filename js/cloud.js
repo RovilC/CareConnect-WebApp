@@ -72,6 +72,6 @@ const Cloud = (() => {
     return uid;
   }
 
-  const api = { enabled, useEmulator, start, newAccount, auth: null, db: null };
+  const api = { enabled, useEmulator, config, start, newAccount, auth: null, db: null };
   return api;
 })();

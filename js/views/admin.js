@@ -445,7 +445,9 @@ const AdminViews = (() => {
       onMount(el, close) {
         const form = el.querySelector('#cp');
         mountAge(form);
-        el.querySelector('#cp-save').addEventListener('click', () => {
+        const saveBtn = el.querySelector('#cp-save');
+        saveBtn.addEventListener('click', async () => {
+          if (saveBtn.disabled) return;
           const v = UI.formValues(form);
           const errors = {};
           if (!v.first) errors.first = 'form.required';
@@ -459,7 +461,14 @@ const AdminViews = (() => {
           if (pbErr) errors.birthday = pbErr;
           const child = readChild(form, errors);
           if (!UI.showErrors(form, errors)) return;
-          const parent = Store.users.create({ role: 'parent', name: `${v.first} ${v.last}`, email: v.email, password: v.password, phone: v.phone, address: v.address, birthday: v.birthday, status: 'active' });
+          saveBtn.disabled = true;
+          const r = await Auth.createAccount({ role: 'parent', name: `${v.first} ${v.last}`, email: v.email, password: v.password, phone: v.phone, address: v.address, birthday: v.birthday, status: 'active' });
+          saveBtn.disabled = false;
+          if (!r.ok) {
+            if (r.field) return UI.showErrors(form, { [r.field]: r.error });
+            return UI.errorToast(t(r.error));
+          }
+          const parent = r.user;
           Store.children.create({ parentId: parent.id, ...child });
           close();
           UI.savedToast(t('admin.accountCreated'));
@@ -511,7 +520,9 @@ const AdminViews = (() => {
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ct-save">${esc(t('admin.createAccount'))}</button>`,
       onMount(el, close) {
         const form = el.querySelector('#ct');
-        el.querySelector('#ct-save').addEventListener('click', () => {
+        const saveBtn = el.querySelector('#ct-save');
+        saveBtn.addEventListener('click', async () => {
+          if (saveBtn.disabled) return;
           const v = UI.formValues(form);
           const programs = [...form.querySelectorAll('[data-program]:checked')].map((c) => c.dataset.program);
           const errors = {};
@@ -523,7 +534,13 @@ const AdminViews = (() => {
           const pwErr = Auth.validatePassword(v.password);
           if (pwErr) errors.password = pwErr;
           if (!UI.showErrors(form, errors)) return;
-          Store.users.create({ role: 'therapist', name: v.name, email: v.email, phone: v.phone, programs, password: v.password, status: 'active' });
+          saveBtn.disabled = true;
+          const r = await Auth.createAccount({ role: 'therapist', name: v.name, email: v.email, phone: v.phone, programs, password: v.password, status: 'active' });
+          saveBtn.disabled = false;
+          if (!r.ok) {
+            if (r.field) return UI.showErrors(form, { [r.field]: r.error });
+            return UI.errorToast(t(r.error));
+          }
           close();
           UI.savedToast(t('admin.accountCreated'));
           accountTab = 'therapists';

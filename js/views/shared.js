@@ -36,10 +36,10 @@ const SharedViews = (() => {
               <a href="#" id="forgot-link">${esc(t('auth.forgot'))}</a>
             </div>
             <button class="btn btn-block" type="submit">${esc(t('auth.signIn'))}</button>
-            <div class="demo-box">
+            ${SHOW_DEMO_ACCOUNTS ? `<div class="demo-box">
               <strong>${esc(t('auth.demoTitle'))}</strong> ${esc(t('auth.demoHint'))}<br>
               ${DEMO.map(([label, email, pw]) => `<button type="button" class="btn btn-outline btn-sm" data-email="${email}" data-pw="${pw}">${esc(t(label))}</button>`).join('')}
-            </div>
+            </div>` : ''}
             <p class="muted small" style="text-align:center">${esc(t('land.notEnrolled'))} <a href="#" data-scroll="lp-inquiry">${esc(t('land.askUs'))} ↓</a></p>
           </form>`;
       return Landing.render(card);
@@ -59,11 +59,15 @@ const SharedViews = (() => {
         errorBox.classList.remove('hidden');
       }
 
-      form.addEventListener('submit', (e) => {
+      const submitBtn = form.querySelector('button[type=submit]');
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (submitBtn.disabled) return;
         const { email, password, remember } = UI.formValues(form);
-        const result = Auth.login(email, password, remember);
+        submitBtn.disabled = true;
+        const result = await Auth.login(email, password, remember);
         if (!result.ok) {
+          submitBtn.disabled = false;
           errorBox.textContent = t(result.error);
           errorBox.classList.remove('hidden');
           return;
@@ -111,10 +115,20 @@ const SharedViews = (() => {
       onMount(el, close) {
         const s1 = el.querySelector('#fp-step1');
         const s2 = el.querySelector('#fp-step2');
-        s1.addEventListener('submit', (e) => {
+        s1.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const r = Auth.requestReset(s1.email.value);
+          const btn = s1.querySelector('button[type=submit]');
+          if (btn.disabled) return;
+          btn.disabled = true;
+          const r = await Auth.requestReset(s1.email.value);
+          btn.disabled = false;
           if (!r.ok) return UI.showErrors(s1, { email: r.error });
+          if (r.emailed) {
+            // Cloud mode: Firebase emailed a link that opens its own "new password" page.
+            close();
+            UI.savedToast(t('auth.resetEmailSent'));
+            return;
+          }
           el.querySelector('#fp-code-note').textContent = t('auth.codeSentDemo', { code: r.code });
           s1.classList.add('hidden');
           s2.classList.remove('hidden');
@@ -166,17 +180,18 @@ const SharedViews = (() => {
               <div class="muted small">${esc(t('common.age', { n: Utils.ageFromBirthday(c.birthday) }))}</div></div>
               <div class="row">${(c.programs || []).map(UI.programBadge).join('')}</div></div>`).join('')}</div>` : ''}
         </div>
-        <div class="card">
+        ${!Store.isCloud ? `<div class="card">
           <h3>${esc(t('profile.demoData'))}</h3>
           <p class="muted" style="margin:6px 0 12px">${esc(t('profile.demoDataBody'))}</p>
           <button class="btn btn-danger" id="reset-data">${esc(t('profile.resetData'))}</button>
-        </div>`;
+        </div>` : ''}`;
     },
 
     mount(el, user) {
       el.querySelector('#edit-profile').addEventListener('click', () => editProfile(user));
       el.querySelector('#change-pw').addEventListener('click', () => changePassword(user));
-      el.querySelector('#reset-data').addEventListener('click', async () => {
+      const resetBtn = el.querySelector('#reset-data');
+      if (resetBtn) resetBtn.addEventListener('click', async () => {
         const ok = await UI.confirmDialog({ title: t('profile.resetData'), message: t('profile.resetConfirm'), confirmLabel: t('profile.resetData'), danger: true });
         if (!ok) return;
         Store.reset();
@@ -192,7 +207,7 @@ const SharedViews = (() => {
       title: t('profile.edit'),
       body: `<form id="pf" class="stack-sm" novalidate>
         <div class="field"><label class="label" for="pf-name">${esc(t('profile.name'))}</label><input class="input" id="pf-name" name="name" value="${esc(user.name)}"></div>
-        <div class="field"><label class="label" for="pf-email">${esc(t('profile.email'))}</label><input class="input" id="pf-email" name="email" type="email" value="${esc(user.email)}"></div>
+        <div class="field"><label class="label" for="pf-email">${esc(t('profile.email'))}</label><input class="input" id="pf-email" name="email" type="email" value="${esc(user.email)}" ${Store.isCloud ? 'readonly' : ''}>${Store.isCloud ? `<p class="muted small">${esc(t('profile.emailLocked'))}</p>` : ''}</div>
         <div class="field"><label class="label" for="pf-phone">${esc(t('profile.phone'))}</label><input class="input" id="pf-phone" name="phone" value="${esc(user.phone || '')}"></div>
         ${user.role !== 'therapist' ? `<div class="field"><label class="label" for="pf-address">${esc(t('profile.address'))}</label><input class="input" id="pf-address" name="address" value="${esc(user.address || '')}"></div>` : ''}
       </form>`,
@@ -207,6 +222,7 @@ const SharedViews = (() => {
           else if (Store.users.emailTaken(v.email, user.id)) errors.email = 'form.emailTaken';
           if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
           if (!UI.showErrors(form, errors)) return;
+          if (Store.isCloud) delete v.email; // the login email is changed by the admin in Firebase
           Store.users.update(user.id, v);
           close();
           UI.savedToast(t('profile.saved'));
@@ -230,13 +246,14 @@ const SharedViews = (() => {
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="cp-save">${esc(t('common.save'))}</button>`,
       onMount(el, close) {
         const form = el.querySelector('#cp');
-        const submit = () => {
+        const saveBtn = el.querySelector('#cp-save');
+        const submit = async () => {
+          if (saveBtn.disabled) return;
           const v = UI.formValues(form);
-          if (v.old !== user.password) return UI.showErrors(form, { old: 'auth.errWrongCurrent' });
-          const err = Auth.validatePassword(v.password, v.confirm);
-          if (err) return UI.showErrors(form, { [err === 'auth.errPwMatch' ? 'confirm' : 'password']: err });
-          if (v.password === v.old) return UI.showErrors(form, { password: 'auth.errPwSame' });
-          Store.users.update(user.id, { password: v.password });
+          saveBtn.disabled = true;
+          const r = await Auth.changePassword(user, v.old, v.password, v.confirm);
+          saveBtn.disabled = false;
+          if (!r.ok) return UI.showErrors(form, { [r.field || 'old']: r.error });
           close();
           UI.savedToast(t('auth.resetDone'));
         };

@@ -174,6 +174,8 @@ const Landing = (() => {
     const avg = all.length ? (all.reduce((n, f) => n + f.rating, 0) / all.length).toFixed(1) : '5.0';
     const who = (f) => {
       if (f.anonymous || !f.parentId) return t('land.fbAnon');
+      // Cloud mode: visitors can't read accounts, so the names are saved on the feedback itself.
+      if (f.parentFirst) return `${f.parentFirst} · ${f.childFirst ? t('land.fbParentOf', { name: f.childFirst }) : t('land.fbAnon')}`;
       const p = Store.users.get(f.parentId);
       const kid = p && Store.children.ofParent(p.id)[0];
       return p ? `${p.name.split(' ')[0]} · ${kid ? t('land.fbParentOf', { name: kid.firstName }) : t('land.fbAnon')}` : t('land.fbAnon');
@@ -185,14 +187,14 @@ const Landing = (() => {
           <div class="lp-fb-head">
             <span class="lp-eyebrow lime">${esc(t('land.fbEyebrow'))}</span>
             <h2>${esc(t('land.fbTitle'))}</h2>
-            <div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>
+            ${Store.isCloud ? '' /* visitors only load the good reviews, so an average would be misleading */ : `<div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>`}
           </div>
           <div class="lp-fb-grid">
             ${list.map((f) => `
               <figure class="lp-quote">
                 <div class="lp-fb-stars">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</div>
                 <blockquote>${esc(f.message)}</blockquote>
-                <figcaption><span class="avatar">${esc(f.anonymous || !f.parentId ? 'SJ' : Utils.initials((Store.users.get(f.parentId) || {}).name || 'SJ'))}</span><span><strong>${esc(who(f))}</strong><span class="muted small" style="display:block">${esc(t('topic.' + f.topic))}</span></span></figcaption>
+                <figcaption><span class="avatar">${esc(f.anonymous || !f.parentId ? 'SJ' : Utils.initials(f.parentFirst || (Store.users.get(f.parentId) || {}).name || 'SJ'))}</span><span><strong>${esc(who(f))}</strong><span class="muted small" style="display:block">${esc(t('topic.' + f.topic))}</span></span></figcaption>
               </figure>`).join('')}
           </div>
         </div>

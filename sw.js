@@ -7,13 +7,18 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v5';
+const CACHE_VERSION = 'careconnect-v6';
 const APP_FILES = [
   './',
   './index.html',
   './manifest.json',
   './css/styles.css',
   './js/storage.js',
+  './js/firebase-config.js',
+  './js/cloud.js',
+  './js/vendor/firebase/firebase-app-compat.js',
+  './js/vendor/firebase/firebase-auth-compat.js',
+  './js/vendor/firebase/firebase-firestore-compat.js',
   './js/i18n.js',
   './js/utils.js',
   './js/data.js',
@@ -56,8 +61,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // Network first, cache as backup: you always get the newest version when online.
+  // Only this site's own files. Firebase (logins, live data) and photos go straight to the network.
   const sameOrigin = new URL(event.request.url).origin === location.origin;
+  if (!sameOrigin) return;
+  // Network first, cache as backup: you always get the newest version when online.
   event.respondWith(
     // 'no-cache' asks the server whether a file changed instead of reusing the
     // browser's copy (GitHub Pages lets browsers keep files for 10 minutes).

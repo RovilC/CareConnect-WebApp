@@ -1,0 +1,8 @@
+node_modules/
+# Firebase service account keys must never be committed
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

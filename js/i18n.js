@@ -422,6 +422,34 @@ Object.assign(STRINGS.fil, {
   'inq.replySavedOnly': 'Na-save ang sagot mo. Hindi minarkahang Nasagot na.'
 });
 
+/* ---------- Text for cloud mode (Firebase) ---------- */
+Object.assign(STRINGS.en, {
+  'common.loading': 'Loading…',
+  'error.cloudStart': 'CareConnect could not connect to the server. Check your internet connection and try again.',
+  'error.cloudSave': 'Your last change could not be saved to the server. Please try again.',
+  'error.cloudDenied': 'You don\'t have permission to make that change.',
+  'error.retry': 'Try again',
+  'error.network': 'No internet connection. Please try again.',
+  'auth.errTooMany': 'Too many tries. Please wait a few minutes and try again.',
+  'auth.errNoProfile': 'This login has no CareConnect profile yet. Please contact the center.',
+  'auth.errRelogin': 'Please sign out and sign in again, then try once more.',
+  'auth.resetEmailSent': 'If that email has an account, we sent a link to reset your password. Check your inbox and spam folder.',
+  'profile.emailLocked': 'To change your sign-in email, please ask the center admin.'
+});
+Object.assign(STRINGS.fil, {
+  'common.loading': 'Naglo-load…',
+  'error.cloudStart': 'Hindi makakonekta ang CareConnect sa server. Tingnan ang internet mo at subukang muli.',
+  'error.cloudSave': 'Hindi na-save sa server ang huling pagbabago mo. Pakisubukang muli.',
+  'error.cloudDenied': 'Wala kang pahintulot na gawin ang pagbabagong iyon.',
+  'error.retry': 'Subukang muli',
+  'error.network': 'Walang internet. Pakisubukang muli.',
+  'auth.errTooMany': 'Masyadong maraming subok. Maghintay ng ilang minuto at subukang muli.',
+  'auth.errNoProfile': 'Wala pang CareConnect profile ang login na ito. Makipag-ugnayan sa center.',
+  'auth.errRelogin': 'Mag-sign out at mag-sign in ulit, saka subukang muli.',
+  'auth.resetEmailSent': 'Kung may account ang email na iyon, nagpadala kami ng link para palitan ang password. Tingnan ang inbox at spam folder.',
+  'profile.emailLocked': 'Para palitan ang sign-in email, makipag-ugnayan sa admin ng center.'
+});
+
 const I18n = {
   lang: SafeStorage.get('careconnect-lang') === 'fil' ? 'fil' : 'en',
 

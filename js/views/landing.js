@@ -6,8 +6,8 @@
    Inquiries are saved with Store.inquiries and show up in
    the Admin portal under "Inquiries".
 
-   Photos are free Unsplash photos, loaded straight from
-   images.unsplash.com. Each photo has a soft gradient behind
+   Photos show no child's face (hands, toys, backs only),
+   in assets/img/photos/. Each photo has a soft gradient behind
    it, so the page still looks fine offline.
    To use your own photos: put them in assets/img/ and change
    the PHOTOS paths below (e.g. 'assets/img/hero.jpg').
@@ -17,18 +17,18 @@ const Landing = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
 
-  const unsplash = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1000&q=70`;
-  // Photos chosen so no child's face is visible (hands, toys, backs).
+  // Photos with no child's face visible, in assets/img/photos/.
+  const img = (name) => `assets/img/photos/${name}.jpg`;
   const PHOTOS = {
-    hero: unsplash('1532330393533-443990a51d10'),   // child's hands playing with toy cars on a table
-    hero2: unsplash('1565886593760-8e80f074d1f7'),  // child pointing at a red brick toy
-    hero3: unsplash('1485783522162-1dbb8ffcbe5b'),  // toddlers' hands building with blocks
-    about: unsplash('1745233721807-367398c697ea'),  // a child's hands playing in the sand
-    LCD: unsplash('1568130408369-274d8b92768e'),    // hands holding a book
-    ABA: unsplash('1607211851821-8be3cd6146f0'),    // hand with blue paint (crafts)
-    SR: unsplash('1554343594-1c9d305bd51f'),        // toddler holding crayons
-    PG: unsplash('1485460535564-844461f37f77'),     // toddler playing with a bead toy
-    band: unsplash('1575364289437-fb1479d52732')    // hands playing with wooden blocks (feedback section)
+    hero: img('handprints'),   // painted handprints on paper
+    hero2: img('tea-party'),   // pretend tea party with toys
+    hero3: img('blocks'),      // toddlers building with soft blocks
+    about: img('team-hands'),  // children's hands stacked together
+    LCD: img('tea-party'),     // pretend play builds talking
+    ABA: img('blocks'),        // small steps with blocks
+    SR: img('drawing'),        // drawing and painting
+    PG: img('team-hands'),     // playing together
+    band: img('handprints')    // feedback section background
   };
   const TOPICS = ['assessment', 'services', 'fees', 'enrollment', 'other'];
   const PROGRAM_ICON = { LCD: 'chat', ABA: 'target', SR: 'note', PG: 'users' };
@@ -161,7 +161,7 @@ const Landing = (() => {
       <footer class="lp-footer">
         <div class="lp-wrap spread">
           <div class="brand"><img class="logo-img sm" src="assets/img/logo.jpg" alt="" width="34" height="34"><strong>${esc(CENTER.name)}</strong></div>
-          <span class="muted small">© ${new Date().getFullYear()} CareConnect · ${esc(t('land.photos'))}</span>
+          <span class="muted small">© ${new Date().getFullYear()} CareConnect</span>
         </div>
       </footer>
     </div>`;

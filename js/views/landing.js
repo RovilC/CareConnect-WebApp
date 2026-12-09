@@ -18,16 +18,17 @@ const Landing = (() => {
   const esc = Utils.esc;
 
   const unsplash = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1000&q=70`;
+  // Photos chosen so no child's face is visible (hands, toys, backs).
   const PHOTOS = {
-    hero: unsplash('1708686816818-2b018e0c1296'),   // therapist playing with a child at a table
-    hero2: unsplash('1770096679844-57ca92c2b64b'),  // children drawing with a teacher
-    hero3: unsplash('1537655780520-1e392ead81f2'),  // toddlers with letter blocks
-    about: unsplash('1647627611823-d08fa901678e'),  // three children sitting in tall grass
-    LCD: unsplash('1607453998774-d533f65dac99'),    // children laughing and talking together
-    ABA: unsplash('1613950190144-4f2a84c75e8c'),    // child gluing paper onto a rainbow drawing
-    SR: unsplash('1771765754567-e7b5bbf6a3b3'),     // children learning with a teacher
-    PG: unsplash('1606092195730-5d7b9af1efc5'),     // children playing with a parachute
-    band: unsplash('1614113036347-9f60df80730a')    // children with bubbles (feedback section)
+    hero: unsplash('1532330393533-443990a51d10'),   // child's hands playing with toy cars on a table
+    hero2: unsplash('1565886593760-8e80f074d1f7'),  // child pointing at a red brick toy
+    hero3: unsplash('1485783522162-1dbb8ffcbe5b'),  // toddlers' hands building with blocks
+    about: unsplash('1745233721807-367398c697ea'),  // a child's hands playing in the sand
+    LCD: unsplash('1568130408369-274d8b92768e'),    // hands holding a book
+    ABA: unsplash('1607211851821-8be3cd6146f0'),    // hand with blue paint (crafts)
+    SR: unsplash('1554343594-1c9d305bd51f'),        // toddler holding crayons
+    PG: unsplash('1485460535564-844461f37f77'),     // toddler playing with a bead toy
+    band: unsplash('1575364289437-fb1479d52732')    // hands playing with wooden blocks (feedback section)
   };
   const TOPICS = ['assessment', 'services', 'fees', 'enrollment', 'other'];
   const PROGRAM_ICON = { LCD: 'chat', ABA: 'target', SR: 'note', PG: 'users' };

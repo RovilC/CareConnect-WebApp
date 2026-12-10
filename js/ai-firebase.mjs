@@ -1,4 +1,3 @@
-// Real AI: Gemini through Firebase AI Logic (used by ai.js in cloud mode).
 import { initializeApp } from './vendor/firebase/firebase-app.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from './vendor/firebase/firebase-ai.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from './vendor/firebase/firebase-app-check.js';

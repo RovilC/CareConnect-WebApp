@@ -521,6 +521,17 @@ Object.assign(STRINGS.fil, {
   'center.saved': 'Na-save ang detalye ng center.'
 });
 
+Object.assign(STRINGS.en, {
+  'addr.title': 'Address', 'addr.street': 'House no., building, street', 'addr.streetHint': 'e.g. 12 Mabini St. or Purok 3',
+  'addr.barangay': 'Barangay', 'addr.municipality': 'Municipality / city', 'addr.province': 'Province', 'addr.zip': 'ZIP code',
+  'addr.errZip': 'ZIP code has 4 digits.'
+});
+Object.assign(STRINGS.fil, {
+  'addr.title': 'Address', 'addr.street': 'Numero ng bahay, gusali, kalye', 'addr.streetHint': 'hal. 12 Mabini St. o Purok 3',
+  'addr.barangay': 'Barangay', 'addr.municipality': 'Bayan / lungsod', 'addr.province': 'Lalawigan', 'addr.zip': 'ZIP code',
+  'addr.errZip': '4 na numero ang ZIP code.'
+});
+
 const I18n = {
   lang: SafeStorage.get('careconnect-lang') === 'fil' ? 'fil' : 'en',
 

@@ -433,15 +433,17 @@ const AdminViews = (() => {
           <div class="field"><label class="label" for="ep-phone">${esc(t('profile.phone'))}</label><input class="input" id="ep-phone" name="phone" value="${esc(u.phone || '')}"></div>
           <div class="field"><label class="label" for="ep-bday">${esc(t('profile.birthday'))}</label><input class="input" id="ep-bday" name="birthday" type="date" max="${Utils.today()}" value="${esc(u.birthday || '')}"></div>
         </div>
-        <div class="field"><label class="label" for="ep-address">${esc(t('profile.address'))}</label><input class="input" id="ep-address" name="address" value="${esc(u.address || '')}"></div>
+        ${UI.addressFields('ep-', u)}
         <div class="field"><label class="label" for="ep-email">${esc(t('profile.email'))}</label><input class="input" id="ep-email" name="email" type="email" value="${esc(u.email)}" ${Store.isCloud ? 'readonly' : ''}>${emailNote()}</div>
       </form>`,
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ep-save">${esc(t('common.save'))}</button>`,
       onMount(el, close) {
         const form = el.querySelector('#ep');
+        UI.mountAddress(form);
         el.querySelector('#ep-save').addEventListener('click', () => {
           const v = UI.formValues(form);
           const errors = {};
+          const addr = UI.readAddress(v, errors);
           if (!v.name) errors.name = 'form.required';
           if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
           const bErr = birthdayError(v.birthday, false);
@@ -451,7 +453,7 @@ const AdminViews = (() => {
             else if (Store.users.emailTaken(v.email, u.id)) errors.email = 'form.emailTaken';
           }
           if (!UI.showErrors(form, errors)) return;
-          const changes = { name: v.name, phone: v.phone, birthday: v.birthday, address: v.address };
+          const changes = { name: v.name, phone: v.phone, birthday: v.birthday, ...addr };
           if (!Store.isCloud) changes.email = v.email;
           if (!Store.users.update(u.id, changes)) { close(); return UI.goneToast(); }
           close();
@@ -618,7 +620,7 @@ const AdminViews = (() => {
           <div class="field"><label class="label" for="p-bday">${esc(t('profile.birthday'))}</label><input class="input" id="p-bday" name="birthday" type="date" max="${Utils.today()}"></div>
           <div class="field"><label class="label" for="p-phone">${esc(t('profile.phone'))}</label><input class="input" id="p-phone" name="phone" placeholder="09XX XXX XXXX"></div>
         </div>
-        <div class="field"><label class="label" for="p-address">${esc(t('profile.address'))}</label><input class="input" id="p-address" name="address"></div>
+        ${UI.addressFields('p-', null)}
         <h3 class="form-section-title">${esc(t('admin.childInfo'))}</h3>
         ${childFields('p-')}
         <h3 class="form-section-title">${esc(t('admin.loginInfo'))}</h3>
@@ -632,11 +634,13 @@ const AdminViews = (() => {
       onMount(el, close) {
         const form = el.querySelector('#cp');
         mountAge(form);
+        UI.mountAddress(form);
         const saveBtn = el.querySelector('#cp-save');
         saveBtn.addEventListener('click', async () => {
           if (saveBtn.disabled) return;
           const v = UI.formValues(form);
           const errors = {};
+          const addr = UI.readAddress(v, errors);
           if (!v.first) errors.first = 'form.required';
           if (!v.last) errors.last = 'form.required';
           if (!Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
@@ -649,7 +653,7 @@ const AdminViews = (() => {
           const child = readChild(form, errors);
           if (!UI.showErrors(form, errors)) return;
           saveBtn.disabled = true;
-          const r = await Auth.createAccount({ role: 'parent', name: `${v.first} ${v.last}`, email: v.email, password: v.password, phone: v.phone, address: v.address, birthday: v.birthday, status: 'active' });
+          const r = await Auth.createAccount({ role: 'parent', name: `${v.first} ${v.last}`, email: v.email, password: v.password, phone: v.phone, ...addr, birthday: v.birthday, status: 'active' });
           saveBtn.disabled = false;
           if (!r.ok) {
             if (r.field) return UI.showErrors(form, { [r.field]: r.error });

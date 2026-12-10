@@ -191,7 +191,7 @@ const SharedViews = (() => {
           <div class="btn-row"><button class="btn" id="edit-profile">${esc(t('profile.edit'))}</button>
           <button class="btn btn-outline" id="change-pw">${esc(t('profile.changePassword'))}</button></div></div>
         <div class="grid">
-          <div class="card">
+          <div class="card center-card">
             <div class="row" style="margin-bottom:12px"><div class="avatar" style="width:56px;height:56px;font-size:18px">${esc(Utils.initials(user.name))}</div>
               <div><h2>${esc(user.name)}</h2><span class="badge badge-green">${esc(t('role.' + user.role))}</span></div></div>
             ${row(t('profile.email'), user.email)}
@@ -246,14 +246,16 @@ const SharedViews = (() => {
         <div class="field"><label class="label" for="pf-name">${esc(t('profile.name'))}</label><input class="input" id="pf-name" name="name" value="${esc(user.name)}"></div>
         <div class="field"><label class="label" for="pf-email">${esc(t('profile.email'))}</label><input class="input" id="pf-email" name="email" type="email" value="${esc(user.email)}" ${Store.isCloud ? 'readonly' : ''}>${Store.isCloud ? `<p class="muted small">${esc(t('profile.emailLocked'))}</p>` : ''}</div>
         <div class="field"><label class="label" for="pf-phone">${esc(t('profile.phone'))}</label><input class="input" id="pf-phone" name="phone" value="${esc(user.phone || '')}"></div>
-        ${user.role !== 'therapist' ? `<div class="field"><label class="label" for="pf-address">${esc(t('profile.address'))}</label><input class="input" id="pf-address" name="address" value="${esc(user.address || '')}"></div>` : ''}
+        ${user.role !== 'therapist' ? UI.addressFields('pf-', user) : ''}
       </form>`,
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="pf-save">${esc(t('common.save'))}</button>`,
       onMount(el, close) {
         const form = el.querySelector('#pf');
+        UI.mountAddress(form);
         const submit = () => {
           const v = UI.formValues(form);
           const errors = {};
+          if (user.role !== 'therapist') Object.assign(v, UI.readAddress(v, errors));
           if (!v.name) errors.name = 'form.required';
           if (!Utils.isValidEmail(v.email)) errors.email = 'auth.errEmail';
           else if (Store.users.emailTaken(v.email, user.id)) errors.email = 'form.emailTaken';

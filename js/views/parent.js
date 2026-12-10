@@ -37,6 +37,28 @@ const ParentViews = (() => {
   }
 
   /* ================= HOME ================= */
+  /** All progress summaries for one child, newest first, grouped by month. */
+  function progressHistory(child) {
+    if (!child) return;
+    const list = Store.notes.approvedForChild(child.id);
+    let month = '';
+    const items = list.map((n) => {
+      const m = n.date ? Utils.formatDate(n.date, { month: 'long', year: 'numeric' }) : '';
+      const head = m && m !== month ? `<h4 class="ph-month">${esc(m)}</h4>` : '';
+      month = m || month;
+      return `${head}<article class="ph-entry">
+        <div class="spread"><div class="row" style="gap:8px">${n.program ? UI.programBadge(n.program) : ''}<strong>${esc(n.date ? Utils.formatDate(n.date) : '')}</strong></div>
+          <span class="muted small">${esc(therapistName(n.therapistId))}</span></div>
+        <p>${esc(n.summary)}</p></article>`;
+    }).join('');
+    UI.modal({
+      title: t('parent.historyTitle', { name: child.firstName }),
+      body: list.length ? `<p class="muted small" style="margin-bottom:8px">${esc(t('parent.historyHint', { name: child.firstName }))}</p><div class="ph-list">${items}</div>` : `<p class="empty">${esc(t('parent.noSummary'))}</p>`,
+      footer: `<button class="btn" data-close>${esc(t('common.close'))}</button>`,
+      onMount(el) { el.scrollTop = 0; const m = el.closest('.modal') || el.querySelector('.modal'); if (m) m.scrollTop = 0; }
+    });
+  }
+
   const home = {
     render(user) {
       const child = selectedChild(user);
@@ -108,7 +130,8 @@ const ParentViews = (() => {
               <section class="card stack-sm">
                 <div class="spread"><h3>${esc(t('parent.progress'))}</h3>${UI.aiBadge(t('parent.approvedByTherapist'))}</div>
                 ${summary ? `<p style="line-height:1.65">${esc(summary.summary)}</p>
-                  <p class="muted small">${esc(t('parent.summaryFrom', { name: therapistName(summary.therapistId) }))}</p>`
+                  <div class="spread"><p class="muted small">${esc(t('parent.summaryFrom', { name: therapistName(summary.therapistId) }))}</p>
+                  <button type="button" class="btn btn-ghost btn-sm" id="progress-history">${UI.icon('note', 16)} ${esc(t('parent.historyBtn', { n: Store.notes.approvedForChild(child.id).length }))}</button></div>`
                   : `<p class="muted">${esc(t('parent.noSummary'))}</p>`}
               </section>
               <section class="card">
@@ -123,6 +146,8 @@ const ParentViews = (() => {
     fab: (user) => (selectedChild(user) ? [{ label: t('parent.requestSession'), run: () => { SafeStorage.set('cc-open-request', '1', 'session'); App.go('parent', 'schedule'); } }] : null),
     mount(el, user) {
       mountChildSwitcher(el);
+      const hist = el.querySelector('#progress-history');
+      if (hist) hist.addEventListener('click', () => progressHistory(selectedChild(user)));
       const req = el.querySelector('#qa-request');
       if (req) req.addEventListener('click', () => { SafeStorage.set('cc-open-request', '1', 'session'); App.go('parent', 'schedule'); });
       const openCal = el.querySelector('#open-cal');

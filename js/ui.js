@@ -35,7 +35,8 @@ const UI = (() => {
     phoneApp: 'M7 2h10v20H7zM11 18h2',
     arrow: 'M5 12h14M13 6l6 6-6 6',
     check: 'M5 12l5 5 9-10',
-    facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v8h4v-8h3l1-4h-4V8z'
+    facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v8h4v-8h3l1-4h-4V8z',
+    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z'
   };
   function icon(name, size = 20) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[name] || ''}"/></svg>`;
@@ -233,9 +234,33 @@ const UI = (() => {
         </button>
       </div>`;
   }
+  /* The + button slides away while scrolling down (so it never covers a link
+     like "See all") and comes back when scrolling up or after a short stop.
+     One listener for the whole app, because the button is redrawn on every page. */
+  let fabScrollReady = false;
+  function watchFabScroll() {
+    if (fabScrollReady) return;
+    fabScrollReady = true;
+    let lastY = window.scrollY;
+    let timer = null;
+    const show = (on) => {
+      const wrap = document.getElementById('fab-wrap');
+      if (wrap && !wrap.classList.contains('open')) wrap.classList.toggle('fab-hidden', !on);
+    };
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      if (y > lastY + 4) show(false);
+      else if (y < lastY - 4) show(true);
+      lastY = y;
+      clearTimeout(timer);
+      timer = setTimeout(() => show(true), 900);
+    }, { passive: true });
+  }
+
   function mountFab(root, actions) {
     const btn = root.querySelector('#fab');
     if (!btn) return;
+    watchFabScroll();
     if (actions.length === 1) { btn.addEventListener('click', () => actions[0].run()); return; }
     const menu = root.querySelector('#fab-menu');
     const wrap = root.querySelector('#fab-wrap');

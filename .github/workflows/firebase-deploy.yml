@@ -1,0 +1,56 @@
+# Deploys the site and the Firestore rules to Firebase every time
+# something is merged into main. Pull requests get a temporary
+# preview link (posted as a comment) without touching the live site.
+#
+# One-time setup: add the repository secret FIREBASE_SERVICE_ACCOUNT
+# (see README.md, "Firebase setup", step 6).
+
+name: Deploy to Firebase
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when the secret isn't set up yet
+        id: check
+        run: echo "ok=${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}" >> "$GITHUB_OUTPUT"
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: steps.check.outputs.ok == 'true'
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: care-connect-web-app
+          expires: 7d
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secret is set up
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first (README.md, Firebase setup)."
+            exit 1
+          fi
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Deploy site and Firestore rules
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore:rules,firestore:indexes --project care-connect-web-app --non-interactive

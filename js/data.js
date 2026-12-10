@@ -1,16 +1,32 @@
 // The center's details, programs and the sample (demo) data.
 const CENTER = {
   name: 'St. Jude Therapy Center',
-  address: '123 Sample Street, Barangay Sample, Sample City',
-  phone: '0917 000 0000',
-  landline: '(02) 8000 0000',
-  email: 'hello@stjudetherapy.example',
-  facebook: 'https://facebook.com/stjudetherapy.example',
+  address: 'Room 3, 4 & 5, 2nd Floor, Racoma Building, Brgy. VII corner Governor Panotes Ave., Daet, Philippines, 4600',
+  phone: '0910 535 5835',
+  landline: '',
+  email: 'careconnectstjude@gmail.com',
+  facebook: 'https://www.facebook.com/CareConnect.1',
   founded: 2023,
   openTime: '08:00',
   closeTime: '17:00',
   openDays: [0, 1, 2, 3, 4, 5],
   cancelCutoffHours: 24
+};
+
+const PROVINCE = 'Camarines Norte';
+const MUNICIPALITIES = [
+  ['Basud', '4608'], ['Capalonga', '4607'], ['Daet', '4600'], ['Jose Panganiban', '4606'],
+  ['Labo', '4604'], ['Mercedes', '4601'], ['Paracale', '4605'], ['San Lorenzo Ruiz', '4610'],
+  ['San Vicente', '4609'], ['Santa Elena', '4611'], ['Talisay', '4602'], ['Vinzons', '4603']
+];
+function formatAddress(p) {
+  if (!p) return '';
+  const place = [p.province, p.zip].filter(Boolean).join(' ');
+  return [p.street, p.barangay, p.municipality, place].map((x) => String(x || '').trim()).filter(Boolean).join(', ');
+}
+const demoAddress = (street, barangay, municipality) => {
+  const parts = { street, barangay, municipality, province: PROVINCE, zip: (MUNICIPALITIES.find((m) => m[0] === municipality) || [])[1] || '' };
+  return { address: formatAddress(parts), addressParts: parts };
 };
 
 const ANN_CATEGORIES = ['holiday', 'event', 'schedule', 'reminder', 'general'];
@@ -96,11 +112,11 @@ function buildSeedData() {
     { id: 'U_0004', role: 'therapist', name: 'Coach John Doe', email: 'john@stjude.test', password: 'therapist123', phone: '0917 555 0203', programs: ['SR'] },
     { id: 'U_0005', role: 'therapist', name: 'Ms. Joy Ramos', email: 'joy@stjude.test', password: 'therapist123', phone: '0917 555 0204', programs: ['PG'] },
 
-    { id: 'U_0006', role: 'parent', name: 'Ana Santos', email: 'ana@example.com', password: 'parent123', phone: '0917 555 0142', address: 'Quezon City', birthday: '1991-08-21' },
-    { id: 'U_0007', role: 'parent', name: 'Joy Reyes', email: 'joy.reyes@example.com', password: 'parent123', phone: '0918 555 0199', address: 'Marikina City', birthday: '1989-02-03' },
-    { id: 'U_0008', role: 'parent', name: 'Paolo Cruz', email: 'paolo@example.com', password: 'parent123', phone: '0920 555 0111', address: 'Pasig City', birthday: '1993-11-30' },
-    { id: 'U_0009', role: 'parent', name: 'Rina Garcia', email: 'rina@example.com', password: 'parent123', phone: '0915 555 0177', address: 'Quezon City', birthday: '1988-06-14' },
-    { id: 'U_0010', role: 'parent', name: 'Mark Tan', email: 'mark@example.com', password: 'parent123', phone: '0916 555 0123', address: 'Manila', birthday: '1990-01-09' }
+    { id: 'U_0006', role: 'parent', name: 'Ana Santos', email: 'ana@example.com', password: 'parent123', phone: '0917 555 0142', ...demoAddress('12 Mabini St.', 'Brgy. Lag-on', 'Daet'), birthday: '1991-08-21' },
+    { id: 'U_0007', role: 'parent', name: 'Joy Reyes', email: 'joy.reyes@example.com', password: 'parent123', phone: '0918 555 0199', ...demoAddress('Purok 3', 'Brgy. Anahaw', 'Labo'), birthday: '1989-02-03' },
+    { id: 'U_0008', role: 'parent', name: 'Paolo Cruz', email: 'paolo@example.com', password: 'parent123', phone: '0920 555 0111', ...demoAddress('45 Rizal St.', 'Brgy. I', 'Vinzons'), birthday: '1993-11-30' },
+    { id: 'U_0009', role: 'parent', name: 'Rina Garcia', email: 'rina@example.com', password: 'parent123', phone: '0915 555 0177', ...demoAddress('Purok 1', 'Brgy. San Francisco', 'Talisay'), birthday: '1988-06-14' },
+    { id: 'U_0010', role: 'parent', name: 'Mark Tan', email: 'mark@example.com', password: 'parent123', phone: '0916 555 0123', ...demoAddress('8 Quezon St.', 'Brgy. VI', 'Mercedes'), birthday: '1990-01-09' }
   ];
 
   const yearsAgo = (n, m = 3) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); d.setMonth(m); return Utils.toISODate(d); };

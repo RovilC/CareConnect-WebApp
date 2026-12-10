@@ -121,6 +121,42 @@ const UI = (() => {
     });
   }
 
+  function addressFields(prefix, user) {
+    const p = (user && user.addressParts) || { street: (user && user.address) || '', province: PROVINCE };
+    const f = (name, label, attrs = '') => `<div class="field"><label class="label" for="${prefix}${name}">${esc(label)}</label>
+      <input class="input" id="${prefix}${name}" name="addr_${name}" value="${esc(p[name] || '')}" autocomplete="off" ${attrs}></div>`;
+    return `<fieldset class="addr-fields"><legend class="label">${esc(t('addr.title'))}</legend>
+      ${f('street', t('addr.street'), `placeholder="${esc(t('addr.streetHint'))}" maxlength="120"`)}
+      <div class="form-grid">
+        ${f('barangay', t('addr.barangay'), 'placeholder="Brgy. ..." maxlength="60"')}
+        ${f('municipality', t('addr.municipality'), `list="${prefix}towns" maxlength="60"`)}
+        ${f('province', t('addr.province'), `list="${prefix}provinces" maxlength="60"`)}
+        ${f('zip', t('addr.zip'), 'inputmode="numeric" maxlength="4"')}
+      </div>
+      <datalist id="${prefix}towns">${MUNICIPALITIES.map(([m]) => `<option value="${esc(m)}"></option>`).join('')}</datalist>
+      <datalist id="${prefix}provinces"><option value="${esc(PROVINCE)}"></option></datalist>
+    </fieldset>`;
+  }
+
+  function mountAddress(form) {
+    const town = form.querySelector('[name="addr_municipality"]');
+    const zip = form.querySelector('[name="addr_zip"]');
+    if (!town || !zip) return;
+    town.addEventListener('input', () => {
+      const hit = MUNICIPALITIES.find(([m]) => m.toLowerCase() === town.value.trim().toLowerCase());
+      if (hit) zip.value = hit[1];
+    });
+  }
+
+  function readAddress(v, errors) {
+    const parts = {};
+    ['street', 'barangay', 'municipality', 'province', 'zip'].forEach((k) => { parts[k] = String(v['addr_' + k] || '').trim(); delete v['addr_' + k]; });
+    if (parts.zip && !/^\d{4}$/.test(parts.zip)) errors.addr_zip = 'addr.errZip';
+    const any = parts.street || parts.barangay || parts.municipality;
+    if (any && !parts.municipality) errors.addr_municipality = 'form.required';
+    return any ? { address: formatAddress(parts), addressParts: parts } : { address: '', addressParts: null };
+  }
+
   function confirmDialog({ title, message, confirmLabel, danger }) {
     return new Promise((resolve) => {
       let answered = false;
@@ -274,7 +310,7 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, passwordToggles, formValues, showErrors, programOptions };
+  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, passwordToggles, addressFields, mountAddress, readAddress, formValues, showErrors, programOptions };
 })();
 
 Object.assign(UI, {

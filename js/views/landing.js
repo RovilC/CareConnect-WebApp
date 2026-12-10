@@ -131,12 +131,11 @@ const Landing = (() => {
               <p class="lp-inq-lead">${esc(t('land.inqLead'))}</p>
               <ul class="lp-contact">
                 <li><span class="lp-ic dark">${UI.icon('pin', 18)}</span>${esc(CENTER.address)}</li>
-                <li><span class="lp-ic dark">${UI.icon('phone', 18)}</span>${esc(CENTER.landline)} · ${esc(CENTER.phone)}</li>
+                <li><span class="lp-ic dark">${UI.icon('phone', 18)}</span>${esc([CENTER.landline, CENTER.phone].filter(Boolean).join(' · '))}</li>
                 <li><span class="lp-ic dark">${UI.icon('mail', 18)}</span>${esc(CENTER.email)}</li>
                 <li><span class="lp-ic dark">${UI.icon('clock', 18)}</span>${esc(t('land.hours'))}</li>
                 <li><span class="lp-ic dark">${UI.icon('facebook', 18)}</span>${esc(CENTER.facebook.replace(/^https?:\/\//, ''))}</li>
               </ul>
-              <p class="lp-note">${esc(t('land.placeholderNote'))}</p>
             </div>
             <div class="lp-form-card" id="lp-form-card">${formHTML()}</div>
           </div>

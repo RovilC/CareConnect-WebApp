@@ -1,5 +1,5 @@
 // Service worker: caches the app's files so it opens offline. Bump CACHE_VERSION after changing any file.
-const CACHE_VERSION = 'careconnect-v10';
+const CACHE_VERSION = 'careconnect-v11';
 const APP_FILES = [
   './',
   './index.html',

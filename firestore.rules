@@ -26,7 +26,7 @@ service cloud.firestore {
         || (active() && resource.data.role in ['admin', 'therapist']);
       allow create: if isAdmin() && idMatches(userId) && request.resource.data.role in ['parent', 'therapist', 'admin'];
       allow update: if isAdmin()
-        || (active() && userId == uid() && changedOnly(['name', 'phone', 'address']));
+        || (active() && userId == uid() && changedOnly(['name', 'phone', 'address', 'addressParts']));
       allow delete: if false;
     }
 

@@ -1,13 +1,8 @@
-/* =========================================================
-   views/shared.js: screens every role uses
-   (login, forgot password, profile).
-   ========================================================= */
-
+// Pages every role uses: sign in, forgot password, profile.
 const SharedViews = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
 
-  /* ---------------- Login ---------------- */
   const DEMO = [
     ['auth.demoParent', 'ana@example.com', 'parent123'],
     ['auth.demoTherapist', 'maria@stjude.test', 'therapist123'],
@@ -51,7 +46,6 @@ const SharedViews = (() => {
       const form = root.querySelector('#login-form');
       const errorBox = root.querySelector('#login-error');
 
-      // Signed out because the admin deactivated the account: say why.
       const reason = SafeStorage.get('cc-signout-reason', 'session');
       if (reason) {
         SafeStorage.remove('cc-signout-reason', 'session');
@@ -59,6 +53,7 @@ const SharedViews = (() => {
         errorBox.classList.remove('hidden');
       }
 
+      UI.passwordToggles(form);
       const submitBtn = form.querySelector('button[type=submit]');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -72,7 +67,6 @@ const SharedViews = (() => {
           errorBox.classList.remove('hidden');
           return;
         }
-        // Reload so the new person starts with a clean page (nothing left from the last user).
         location.hash = `#/${result.user.role}/home`;
         location.reload();
       });
@@ -90,7 +84,6 @@ const SharedViews = (() => {
     }
   };
 
-  /** Two-step dialog: 1) enter email  2) enter code + new password */
   function forgotPassword(prefill = '') {
     UI.modal({
       title: t('auth.forgotTitle'),
@@ -124,7 +117,6 @@ const SharedViews = (() => {
           btn.disabled = false;
           if (!r.ok) return UI.showErrors(s1, { email: r.error });
           if (r.emailed) {
-            // Cloud mode: Firebase emailed a link that opens its own "new password" page.
             close();
             UI.savedToast(t('auth.resetEmailSent'));
             return;
@@ -140,7 +132,6 @@ const SharedViews = (() => {
           const r = Auth.resetPassword(code, password, confirm);
           if (!r.ok) {
             if (r.error === 'auth.errExpired' || r.error === 'auth.errTooManyTries') {
-              // The code can't be used any more: go back to step 1 to get a new one.
               s2.reset();
               s2.classList.add('hidden');
               s1.classList.remove('hidden');
@@ -156,7 +147,41 @@ const SharedViews = (() => {
     });
   }
 
-  /* ---------------- Profile ---------------- */
+  function editCenter() {
+    const field = (name, label, type = 'text', extra = '') => `<div class="field"><label class="label" for="ce-${name}">${esc(label)}</label>
+      <input class="input" id="ce-${name}" name="${name}" type="${type}" value="${esc(CENTER[name] || '')}" ${extra}></div>`;
+    UI.modal({
+      title: t('center.title'),
+      body: `<form id="ce" class="stack-sm" novalidate>
+        ${field('address', t('center.address'), 'text', 'maxlength="160"')}
+        <div class="form-grid">${field('phone', t('center.phone'), 'tel', 'maxlength="30"')}${field('landline', t('center.landline'), 'tel', 'maxlength="30"')}</div>
+        ${field('email', t('center.email'), 'email', 'maxlength="120"')}
+        ${field('facebook', t('center.facebook'), 'url', 'maxlength="200" placeholder="https://facebook.com/..."')}
+        <div class="form-grid">${field('openTime', t('center.opens'), 'time')}${field('closeTime', t('center.closes'), 'time')}</div>
+      </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ce-save">${esc(t('common.save'))}</button>`,
+      onMount(m, close) {
+        const form = m.querySelector('#ce');
+        m.querySelector('#ce-save').addEventListener('click', () => {
+          const v = UI.formValues(form);
+          const errors = {};
+          if (!v.address) errors.address = 'form.required';
+          if (!Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
+          if (v.landline && !/^[0-9()+\-\s]{7,20}$/.test(v.landline)) errors.landline = 'form.phone';
+          if (!Utils.isValidEmail(v.email)) errors.email = 'auth.errEmail';
+          if (v.facebook && !/^https:\/\/[^\s]+$/.test(v.facebook)) errors.facebook = 'center.errLink';
+          if (!v.openTime) errors.openTime = 'form.required';
+          if (!v.closeTime || v.closeTime <= v.openTime) errors.closeTime = 'center.errHours';
+          if (!UI.showErrors(form, errors)) return;
+          Store.center.save(v);
+          close();
+          UI.savedToast(t('center.saved'));
+          App.render();
+        });
+      }
+    });
+  }
+
   const profile = {
     render(user) {
       const kids = user.role === 'parent' ? Store.children.ofParent(user.id) : [];
@@ -180,6 +205,16 @@ const SharedViews = (() => {
               <div class="muted small">${esc(t('common.age', { n: Utils.ageFromBirthday(c.birthday) }))}</div></div>
               <div class="row">${(c.programs || []).map(UI.programBadge).join('')}</div></div>`).join('')}</div>` : ''}
         </div>
+        ${user.role === 'admin' ? `<div class="card center-card">
+          <div class="spread"><h3>${esc(t('center.title'))}</h3><button class="btn btn-outline btn-sm" id="edit-center">${UI.icon('edit', 16)} ${esc(t('center.edit'))}</button></div>
+          <p class="muted small" style="margin:4px 0 8px">${esc(t('center.hint'))}</p>
+          ${row(t('center.address'), CENTER.address)}
+          ${row(t('center.phone'), CENTER.phone)}
+          ${row(t('center.landline'), CENTER.landline)}
+          ${row(t('center.email'), CENTER.email)}
+          ${row(t('center.facebook'), CENTER.facebook)}
+          ${row(t('center.hours'), `${Utils.formatTime(CENTER.openTime)} – ${Utils.formatTime(CENTER.closeTime)}`)}
+        </div>` : ''}
         ${!Store.isCloud ? `<div class="card">
           <h3>${esc(t('profile.demoData'))}</h3>
           <p class="muted" style="margin:6px 0 12px">${esc(t('profile.demoDataBody'))}</p>
@@ -190,6 +225,8 @@ const SharedViews = (() => {
     mount(el, user) {
       el.querySelector('#edit-profile').addEventListener('click', () => editProfile(user));
       el.querySelector('#change-pw').addEventListener('click', () => changePassword(user));
+      const centerBtn = el.querySelector('#edit-center');
+      if (centerBtn) centerBtn.addEventListener('click', editCenter);
       const resetBtn = el.querySelector('#reset-data');
       if (resetBtn) resetBtn.addEventListener('click', async () => {
         const ok = await UI.confirmDialog({ title: t('profile.resetData'), message: t('profile.resetConfirm'), confirmLabel: t('profile.resetData'), danger: true });
@@ -222,7 +259,7 @@ const SharedViews = (() => {
           else if (Store.users.emailTaken(v.email, user.id)) errors.email = 'form.emailTaken';
           if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
           if (!UI.showErrors(form, errors)) return;
-          if (Store.isCloud) delete v.email; // the login email is changed by the admin in Firebase
+          if (Store.isCloud) delete v.email;
           Store.users.update(user.id, v);
           close();
           UI.savedToast(t('profile.saved'));

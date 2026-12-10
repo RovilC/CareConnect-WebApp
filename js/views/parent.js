@@ -1,14 +1,9 @@
-/* =========================================================
-   views/parent.js: Parent / Guardian portal
-   Home · Schedule (cancel + request) · AI Assistant · Feedback
-   ========================================================= */
-
+// Parent portal pages.
 const ParentViews = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
   const therapistName = (id) => (Store.users.get(id) || {}).name || '';
 
-  /* Which child is selected (parents can have more than one). */
   function selectedChild(user) {
     const kids = Store.children.ofParent(user.id);
     const saved = SafeStorage.get('cc-child', 'session');
@@ -36,8 +31,6 @@ const ParentViews = (() => {
     return t(h < 12 ? 'greet.morning' : h < 18 ? 'greet.afternoon' : 'greet.evening');
   }
 
-  /* ================= HOME ================= */
-  /** All progress summaries for one child, newest first, grouped by month. */
   function progressHistory(child) {
     if (!child) return;
     const list = Store.notes.approvedForChild(child.id);
@@ -156,7 +149,6 @@ const ParentViews = (() => {
       if (btn) btn.addEventListener('click', () => {
         const child = selectedChild(user);
         const s = child && Store.sessions.upcomingOfChild(child.id)[0];
-        // The session may have ended since the page was opened.
         if (!s) { UI.toast(t('parent.noUpcoming')); App.render(); return; }
         Utils.downloadICS({
           title: `${UI.programName(s.program)} (${child.firstName})`,
@@ -167,7 +159,6 @@ const ParentViews = (() => {
     }
   };
 
-  /* ================= SCHEDULE ================= */
   let scheduleView = SafeStorage.get('cc-parent-view') || 'list';
   let calWeek = null;
   const schedule = {
@@ -268,12 +259,11 @@ const ParentViews = (() => {
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.back'))}</button>
                <button class="btn btn-danger" id="c-confirm">${esc(t('parent.sendCancel'))}</button>`,
       onMount(el, close) {
-        el.querySelector('#c-confirm').addEventListener('click', () => {
+        el.querySelector('#c-confirm').addEventListener('click', async () => {
           const form = el.querySelector('#cancel-form');
           const { reason } = UI.formValues(form);
           if (!reason) return UI.showErrors(form, { reason: 'form.required' });
           if (reason.length > 500) return UI.showErrors(form, { reason: 'form.tooLong' });
-          // Check again: the dialog may have been open a while, or the admin changed the session meanwhile.
           const now = Store.sessions.get(s.id);
           if (!now || now.status !== 'confirmed') { close(); return UI.goneToast(); }
           if (Utils.hoursUntil(now.date, now.start) < CENTER.cancelCutoffHours) {
@@ -281,8 +271,13 @@ const ParentViews = (() => {
             UI.errorToast(t('parent.tooLate', { phone: CENTER.phone }), 8000);
             return App.render();
           }
+          try {
+            await Store.requests.create({ type: 'cancel', sessionId: s.id, childId: child.id, parentId: user.id, reason });
+          } catch (e) {
+            console.error(e);
+            return UI.errorToast(t('error.cloudSave'));
+          }
           Store.sessions.update(s.id, { status: 'cancel_requested' });
-          Store.requests.create({ type: 'cancel', sessionId: s.id, childId: child.id, parentId: user.id, reason });
           Store.notifications.sendToRole('admin', {
             en: `${user.name} asked to cancel ${child.firstName}'s session on ${s.date}.`,
             fil: `Humiling si ${user.name} na kanselahin ang sesyon ni ${child.firstName} sa ${s.date}.`
@@ -343,7 +338,7 @@ const ParentViews = (() => {
           const { program, preference } = UI.formValues(form);
           area.innerHTML = `<p class="muted">${esc(t('ai.thinking'))}</p>`;
           sendBtn.disabled = true;
-          findBtn.disabled = true; // one search at a time
+          findBtn.disabled = true;
           try {
             if (!Store.users.therapistsFor(program).length) {
               suggestions = [];
@@ -352,7 +347,7 @@ const ParentViews = (() => {
             }
             const free = Scheduling.findFreeSlots({ childId: child.id, program, preference });
             suggestions = await AI.rankSlots({ slots: free, childId: child.id, program });
-            if (!el.isConnected) return; // dialog was closed while waiting
+            if (!el.isConnected) return;
             picked = 0;
             drawSlots();
             if (AI.usedFallback()) area.insertAdjacentHTML('afterbegin', `<p class="muted small">${esc(t('ai.fallback'))}</p>`);
@@ -364,17 +359,23 @@ const ParentViews = (() => {
           }
         });
 
-        sendBtn.addEventListener('click', () => {
+        sendBtn.addEventListener('click', async () => {
           const slot = suggestions[picked];
           if (!slot) return;
-          // Check again in case something changed while the dialog was open.
           if (Scheduling.conflicts(slot).length) { UI.errorToast(t('parent.slotTaken')); return; }
           if (Utils.hoursUntil(slot.date, slot.start) < CENTER.cancelCutoffHours) { UI.errorToast(t('parent.slotTooSoon')); return; }
-          const s = Store.sessions.create({
-            childId: slot.childId, therapistId: slot.therapistId, program: slot.program,
-            date: slot.date, start: slot.start, end: slot.end, status: 'requested'
-          });
-          Store.requests.create({ type: 'new', sessionId: s.id, childId: child.id, parentId: user.id });
+          sendBtn.disabled = true;
+          try {
+            const s = await Store.sessions.create({
+              childId: slot.childId, therapistId: slot.therapistId, program: slot.program,
+              date: slot.date, start: slot.start, end: slot.end, status: 'requested'
+            });
+            await Store.requests.create({ type: 'new', sessionId: s.id, childId: child.id, parentId: user.id });
+          } catch (e) {
+            console.error(e);
+            sendBtn.disabled = false;
+            return UI.errorToast(t('error.cloudSave'));
+          }
           Store.notifications.sendToRole('admin', {
             en: `${user.name} requested a ${UI.programName(slot.program)} session for ${child.firstName}.`,
             fil: `Humiling si ${user.name} ng sesyon sa ${UI.programName(slot.program)} para kay ${child.firstName}.`
@@ -387,9 +388,7 @@ const ParentViews = (() => {
     });
   }
 
-  /* ================= AI ASSISTANT ================= */
-  // Chat messages for this visit, kept per person so nobody sees another parent's chat.
-  const chatByUser = {}; // { userId: [{ from: 'me' | 'bot', text }] }
+  const chatByUser = {};
   const historyOf = (user) => (chatByUser[user.id] = chatByUser[user.id] || []);
   const SUGGESTED = ['chat.q1', 'chat.q2', 'chat.q3', 'chat.q4'];
 
@@ -440,7 +439,7 @@ const ParentViews = (() => {
 
       let waiting = false;
       const ask = async (text) => {
-        if (!text || waiting) return; // one question at a time
+        if (!text || waiting) return;
         waiting = true;
         text = text.slice(0, 500);
         const chatHistory = historyOf(user);
@@ -467,7 +466,6 @@ const ParentViews = (() => {
     }
   };
 
-  /* ================= FEEDBACK ================= */
   const TOPICS = ['service', 'therapist', 'schedule', 'facility', 'app'];
   let rating = 0;
 
@@ -510,26 +508,29 @@ const ParentViews = (() => {
       stars.forEach((b) => b.addEventListener('click', () => {
         rating = Number(b.dataset.star);
         form.querySelector('#rate-error').textContent = '';
-        // Update the stars in place so the message the parent typed isn't lost.
         stars.forEach((s) => {
           const n = Number(s.dataset.star);
           s.setAttribute('aria-checked', String(n === rating));
           s.querySelector('svg').setAttribute('fill', n <= rating ? 'currentColor' : 'none');
         });
       }));
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const v = UI.formValues(form);
         const errors = {};
         if (!v.message) errors.message = 'form.required';
         else if (v.message.length > 1000) errors.message = 'form.tooLong';
         UI.showErrors(form, errors);
-        // The stars aren't a normal field, so their message goes right under them.
         const starsMsg = form.querySelector('#rate-error');
         starsMsg.textContent = rating ? '' : t('feedback.errRating');
         if (!rating) { form.querySelector('[data-star]').focus(); return; }
         if (Object.keys(errors).length) return;
-        Store.feedback.create({ parentId: v.anonymous ? null : user.id, rating, topic: v.topic, message: v.message, anonymous: !!v.anonymous });
+        try {
+          await Store.feedback.create({ parentId: v.anonymous ? null : user.id, rating, topic: v.topic, message: v.message, anonymous: !!v.anonymous });
+        } catch (err) {
+          console.error(err);
+          return UI.errorToast(t('error.cloudSave'));
+        }
         Store.notifications.sendToRole('admin', { en: 'New parent feedback was submitted.', fil: 'May bagong puna mula sa magulang.' });
         rating = 0;
         UI.savedToast(t('feedback.thanks'));

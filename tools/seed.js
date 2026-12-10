@@ -1,25 +1,9 @@
-/* =========================================================
-   tools/seed.js: PUTS THE SAMPLE DATA INTO FIREBASE
-   ---------------------------------------------------------
-   Creates the demo logins (Firebase Authentication) and the
-   sample data (Cloud Firestore) from js/data.js, the same
-   sample data demo mode uses. Session dates are made relative
-   to today, so run it again before a class demo.
-
-   Usage (from this tools/ folder, after `npm install`):
-     node seed.js                 add/refresh the sample data
-     node seed.js --reset         delete ALL data first, then add it
-     node seed.js --emulator      use the local Firebase emulators
-
-   For the real project you need a service account key:
-     Firebase console > Project settings > Service accounts >
-     Generate new private key. Save it OUTSIDE the repo and run
-       (Mac/Linux)  GOOGLE_APPLICATION_CREDENTIALS=/path/key.json node seed.js
-       (Windows)    set GOOGLE_APPLICATION_CREDENTIALS=C:\path\key.json && node seed.js
-   Never commit that key file.
-   ========================================================= */
-
-process.env.TZ = process.env.TZ || 'Asia/Manila'; // dates in the center's time zone
+// Puts the sample (demo) data into Firebase. From this folder: npm install, then
+//   node seed.js            add or refresh the sample data (real data is kept)
+//   node seed.js --reset    delete ALL data first
+//   node seed.js --emulator use the local emulators
+// Needs a service account key: set GOOGLE_APPLICATION_CREDENTIALS to its path. Never commit the key file.
+process.env.TZ = process.env.TZ || 'Asia/Manila';
 
 const fs = require('fs');
 const path = require('path');
@@ -48,9 +32,9 @@ if (EMULATOR) {
   process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
 }
 
-/** Runs js/utils.js and js/data.js like a browser would, and returns the sample data. */
+let sandbox;
 function loadSampleData() {
-  const sandbox = { console, Intl, Date, Math, JSON, I18n: { lang: 'en', t: (k) => k } };
+  sandbox = { console, Intl, Date, Math, JSON, I18n: { lang: 'en', t: (k) => k } };
   vm.createContext(sandbox);
   for (const f of ['utils.js', 'data.js']) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
@@ -82,16 +66,20 @@ async function main() {
   console.log(`Project: ${pid}${EMULATOR ? ' (emulator)' : ''}`);
 
   const data = loadSampleData();
-  const COLLECTIONS = ['users', 'children', 'sessions', 'requests', 'notes', 'feedback', 'announcements', 'inquiries', 'notifications'];
+  const COLLECTIONS = ['users', 'children', 'sessions', 'requests', 'notes', 'feedback', 'announcements', 'inquiries', 'notifications', 'counters'];
 
   if (RESET) {
     for (const c of COLLECTIONS) console.log(`Deleted ${await deleteCollection(db, c)} from ${c}`);
   }
 
-  // 1) Logins. The Firebase uid is the same as the sample id (p_ana, t_maria...),
-  //    so every link between the sample records keeps working.
   for (const u of data.users) {
     const login = { uid: u.id, email: u.email, password: u.password, displayName: u.name, disabled: u.status === 'inactive' };
+    const old = await auth.getUserByEmail(u.email).catch(() => null);
+    if (old && old.uid !== u.id) {
+      await auth.deleteUser(old.uid);
+      await db.collection('users').doc(old.uid).delete();
+      console.log(`Replaced old login ${u.email}`);
+    }
     try {
       await auth.getUser(u.id);
       await auth.updateUser(u.id, { email: login.email, password: login.password, displayName: login.displayName, disabled: login.disabled });
@@ -101,11 +89,10 @@ async function main() {
       await auth.createUser(login);
       console.log(`Created login  ${u.email}`);
     }
-    delete u.password; // passwords live only in Firebase Authentication
+    delete u.password;
     if (!u.status) u.status = 'active';
   }
 
-  // 2) Extra fields the cloud rules and landing page need.
   const childById = Object.fromEntries(data.children.map((c) => [c.id, c]));
   const userById = Object.fromEntries(data.users.map((u) => [u.id, u]));
   data.notes.forEach((n) => { if (childById[n.childId]) n.parentId = childById[n.childId].parentId; });
@@ -118,16 +105,25 @@ async function main() {
     }
   });
 
-  // 3) Documents.
-  for (const c of COLLECTIONS) {
+  for (const c of COLLECTIONS.filter((name) => name !== 'counters')) {
     const list = data[c] || [];
-    for (let i = 0; i < list.length; i += 400) { // a batch holds at most 500 writes
+    for (let i = 0; i < list.length; i += 400) {
       const batch = db.batch();
       list.slice(i, i + 400).forEach((item) => batch.set(db.collection(c).doc(item.id), JSON.parse(JSON.stringify(item))));
       await batch.commit();
     }
     console.log(`Wrote ${list.length} ${c}`);
   }
+  const prefixes = vm.runInContext('ID_PREFIX', sandbox);
+  for (const [c, prefix] of Object.entries(prefixes)) {
+    const re = new RegExp('^' + prefix + '_(\\d+)$');
+    const sampleLast = (data[c] || []).reduce((m, x) => { const hit = re.exec(x.id); return hit ? Math.max(m, Number(hit[1])) : m; }, 0);
+    const ref = db.collection('counters').doc(prefix);
+    const now = (await ref.get()).data();
+    const last = Math.max(sampleLast, now ? Number(now.last) || 0 : 0);
+    await ref.set({ last });
+  }
+  console.log('Wrote counters');
   console.log('\nDone. Demo logins: ana@example.com / parent123, maria@stjude.test / therapist123, admin@stjude.test / admin123');
 }
 

@@ -1,34 +1,19 @@
-/* =========================================================
-   views/landing.js: the PUBLIC page (no login needed)
-   ---------------------------------------------------------
-   One scrollable page: hero + login card, about the center,
-   the 4 programs, how to get started, and an inquiry form.
-   Inquiries are saved with Store.inquiries and show up in
-   the Admin portal under "Inquiries".
-
-   Photos show no child's face (hands, toys, backs only),
-   in assets/img/photos/. Each photo has a soft gradient behind
-   it, so the page still looks fine offline.
-   To use your own photos: put them in assets/img/ and change
-   the PHOTOS paths below (e.g. 'assets/img/hero.jpg').
-   ========================================================= */
-
+// Public landing page (signed out): programs, testimonials, inquiry form.
 const Landing = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
 
-  // Photos with no child's face visible, in assets/img/photos/.
   const img = (name) => `assets/img/photos/${name}.jpg`;
   const PHOTOS = {
-    hero: img('handprints'),   // painted handprints on paper
-    hero2: img('tea-party'),   // pretend tea party with toys
-    hero3: img('blocks'),      // toddlers building with soft blocks
-    about: img('team-hands'),  // children's hands stacked together
-    LCD: img('tea-party'),     // pretend play builds talking
-    ABA: img('blocks'),        // small steps with blocks
-    SR: img('drawing'),        // drawing and painting
-    PG: img('team-hands'),     // playing together
-    band: img('handprints')    // feedback section background
+    hero: img('handprints'),
+    hero2: img('tea-party'),
+    hero3: img('blocks'),
+    about: img('team-hands'),
+    LCD: img('tea-party'),
+    ABA: img('blocks'),
+    SR: img('drawing'),
+    PG: img('team-hands'),
+    band: img('handprints')
   };
   const TOPICS = ['assessment', 'services', 'fees', 'enrollment', 'other'];
   const PROGRAM_ICON = { LCD: 'chat', ABA: 'target', SR: 'note', PG: 'users' };
@@ -167,7 +152,6 @@ const Landing = (() => {
     </div>`;
   }
 
-  /** Parent feedback (4 and 5 stars, with a message) shown as testimonials. */
   function feedbackSection() {
     const list = Store.feedback.all().filter((f) => f.rating >= 4 && f.message && f.message.length > 20).sort((a, b) => b.rating - a.rating).slice(0, 3);
     if (!list.length) return '';
@@ -175,7 +159,6 @@ const Landing = (() => {
     const avg = all.length ? (all.reduce((n, f) => n + f.rating, 0) / all.length).toFixed(1) : '5.0';
     const who = (f) => {
       if (f.anonymous || !f.parentId) return t('land.fbAnon');
-      // Cloud mode: visitors can't read accounts, so the names are saved on the feedback itself.
       if (f.parentFirst) return `${f.parentFirst} · ${f.childFirst ? t('land.fbParentOf', { name: f.childFirst }) : t('land.fbAnon')}`;
       const p = Store.users.get(f.parentId);
       const kid = p && Store.children.ofParent(p.id)[0];
@@ -188,7 +171,7 @@ const Landing = (() => {
           <div class="lp-fb-head">
             <span class="lp-eyebrow lime">${esc(t('land.fbEyebrow'))}</span>
             <h2>${esc(t('land.fbTitle'))}</h2>
-            ${Store.isCloud ? '' /* visitors only load the good reviews, so an average would be misleading */ : `<div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>`}
+            ${Store.isCloud ? ''  : `<div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>`}
           </div>
           <div class="lp-fb-grid">
             ${list.map((f) => `
@@ -202,7 +185,6 @@ const Landing = (() => {
       </section>`;
   }
 
-  /** Longest text allowed in each inquiry field. */
   const LIMITS = { name: 80, childAge: 20, email: 120, phone: 20, message: 1000 };
   let lastSent = { key: '', at: 0 };
 
@@ -227,7 +209,6 @@ const Landing = (() => {
   }
 
   function mount(root) {
-    // Smooth scrolling for the menu and buttons (we can't use #anchors: the app uses # for its pages)
     root.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', (e) => {
       e.preventDefault();
       const target = root.querySelector('#' + b.dataset.scroll);
@@ -252,7 +233,7 @@ const Landing = (() => {
 
   function mountForm(root) {
     const form = root.querySelector('#inq-form');
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = UI.formValues(form);
       const errors = {};
@@ -265,15 +246,19 @@ const Landing = (() => {
       if (!TOPICS.includes(v.topic)) v.topic = 'other';
       if (!UI.showErrors(form, errors)) return;
 
-      // The same message sent twice within a minute (double tap, impatient click) is ignored.
       const key = `${v.email.toLowerCase()}|${v.message}`;
       if (key === lastSent.key && Date.now() - lastSent.at < 60000) { UI.toast(t('land.alreadySent')); return; }
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
 
-      Store.inquiries.create({ name: v.name, email: v.email, phone: v.phone, childAge: v.childAge, topic: v.topic, message: v.message });
-      if (!Store.lastSaveOk()) {
-        // Don't say "sent" if it wasn't saved.
+      let saved = true;
+      try {
+        await Store.inquiries.create({ name: v.name, email: v.email, phone: v.phone, childAge: v.childAge, topic: v.topic, message: v.message });
+      } catch (e) {
+        console.error(e);
+        saved = false;
+      }
+      if (!saved || !Store.lastSaveOk()) {
         btn.disabled = false;
         UI.errorToast(t('land.sendFailed', { phone: CENTER.phone }), 8000);
         return;

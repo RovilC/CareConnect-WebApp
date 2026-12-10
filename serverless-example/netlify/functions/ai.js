@@ -1,21 +1,4 @@
-/* =========================================================
-   EXAMPLE ONLY (not used yet): serverless AI proxy for Netlify
-   ---------------------------------------------------------
-   Why: the AI API key must stay secret. Browser JavaScript is
-   public, so the browser calls THIS function, and this
-   function calls Google Gemini with the key.
-
-   How to use later:
-   1. Get a free API key at https://aistudio.google.com/
-   2. Deploy the site on Netlify, move this folder to
-      netlify/functions/ai.js at the project root.
-   3. In Netlify > Site settings > Environment variables,
-      add GEMINI_API_KEY = your key.
-   4. In js/ai.js set AI_CONFIG.mode = 'live'.
-
-   Check Google's docs for the current free model name.
-   ========================================================= */
-
+// Example serverless function for AI (not used by the Firebase setup).
 const MODEL = 'gemini-2.5-flash';
 
 exports.handler = async (event) => {

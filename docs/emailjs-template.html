@@ -1,0 +1,42 @@
+<!--
+  EmailJS template for inquiry replies (CareConnect).
+  In EmailJS > Email Templates > your template:
+    Subject:     {{subject}}
+    To Email:    {{to_email}}
+    From Name:   {{center_name}}
+    Reply To:    (the center's Gmail address, typed in directly)
+  Then open "Edit Content" > "Code editor" and paste everything below this comment.
+-->
+<div style="margin:0;padding:24px 12px;background:#F1F8EC;font-family:Arial,Helvetica,sans-serif;color:#1D2A20">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #DCE8D3">
+    <tr>
+      <td style="background:#3F7A24;padding:20px 24px">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="padding-right:12px"><img src="{{logo_url}}" width="48" height="48" alt="" style="display:block;border-radius:50%;background:#ffffff"></td>
+          <td style="color:#ffffff;font-size:18px;font-weight:bold">{{center_name}}<br><span style="font-size:13px;font-weight:normal;opacity:.9">CareConnect</span></td>
+        </tr></table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px">
+        <p style="margin:0 0 14px;font-size:16px">Hi {{to_name}},</p>
+        <div style="font-size:15px;line-height:1.6">{{{reply_html}}}</div>
+        <p style="margin:20px 0 0;font-size:15px">Warm regards,<br><strong>{{center_name}}</strong></p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 24px 20px">
+        <div style="background:#F4F7F4;border-radius:10px;padding:12px 14px;font-size:13px;color:#56635A">
+          <strong style="color:#2F5E18">Your question ({{topic}}):</strong><br>{{original_message}}
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="background:#F1F8EC;padding:16px 24px;font-size:12px;color:#56635A;line-height:1.6">
+        {{center_name}} &middot; {{center_address}}<br>
+        {{center_phone}} &middot; {{center_email}}<br>
+        You can reply to this email to talk with us.
+      </td>
+    </tr>
+  </table>
+</div>

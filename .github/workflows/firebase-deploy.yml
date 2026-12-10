@@ -1,10 +1,4 @@
-# Deploys the site and the Firestore rules to Firebase every time
-# something is merged into main. Pull requests get a temporary
-# preview link (posted as a comment) without touching the live site.
-#
-# One-time setup: add the repository secret FIREBASE_SERVICE_ACCOUNT
-# (see README.md, "Firebase setup", step 6).
-
+# Deploys to Firebase on every merge into main; pull requests get a preview link. Needs the FIREBASE_SERVICE_ACCOUNT secret.
 name: Deploy to Firebase
 
 on:
@@ -34,8 +28,6 @@ jobs:
           projectId: care-connect-web-app
           expires: 7d
 
-  # The live site. Uses the same action as the previews, which only needs
-  # the Hosting permissions that Firebase's GitHub setup grants.
   deploy:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -51,10 +43,6 @@ jobs:
           projectId: care-connect-web-app
           channelId: live
 
-  # Firestore rules and indexes, in their own job so a missing permission
-  # here never blocks the site. The service account needs the roles
-  # "Firebase Rules Admin", "Cloud Datastore Index Admin" and
-  # "Service Usage Consumer" (README.md, Firebase setup).
   rules:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

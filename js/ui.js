@@ -1,13 +1,8 @@
-/* =========================================================
-   ui.js: reusable pieces of the interface
-   (icons, badges, pop-up dialogs, toasts).
-   ========================================================= */
-
+// Shared UI pieces: icons, badges, calendar, modals, toasts, form helpers.
 const UI = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
 
-  // Simple line icons (24x24). Kept inline so they work offline.
   const ICON_PATHS = {
     home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
     calendar: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
@@ -36,7 +31,9 @@ const UI = (() => {
     arrow: 'M5 12h14M13 6l6 6-6 6',
     check: 'M5 12l5 5 9-10',
     facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v8h4v-8h3l1-4h-4V8z',
-    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z'
+    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z',
+    eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    eyeOff: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2'
   };
   function icon(name, size = 20) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[name] || ''}"/></svg>`;
@@ -53,7 +50,6 @@ const UI = (() => {
   function statusBadge(status) { return `<span class="badge ${STATUS_CLASS[status] || 'badge-grey'}">${esc(t('status.' + status))}</span>`; }
   const aiBadge = (label) => `<span class="badge badge-ai">${icon('spark', 12)} ${esc(label || 'AI')}</span>`;
 
-  // ---------- Toast ----------
   function toast(message, ms = 3200, kind = '') {
     const root = document.getElementById('toast-root');
     if (!root) return;
@@ -64,12 +60,7 @@ const UI = (() => {
     root.appendChild(el);
     setTimeout(() => el.remove(), ms);
   }
-  // ---------- Modal ----------
   let lastFocus = null;
-  /**
-   * Opens a dialog. `body` is HTML. `onMount(modalEl)` lets the caller wire up events.
-   * Returns a close() function.
-   */
   function modal({ title, body, footer = '', onMount, onClose }) {
     lastFocus = document.activeElement;
     const root = document.getElementById('modal-root');
@@ -98,11 +89,38 @@ const UI = (() => {
     });
     const first = backdrop.querySelector('.modal-body input, .modal-body select, .modal-body textarea, .modal-foot button');
     if (first) first.focus();
+    passwordToggles(backdrop);
     if (onMount) onMount(backdrop.querySelector('.modal'), close);
     return close;
   }
 
-  /** Yes/No dialog. Resolves true if the user confirms. */
+  function passwordToggles(root) {
+    root.querySelectorAll('input[type="password"]').forEach((input) => {
+      if (input.parentElement.classList.contains('pw-wrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'pw-wrap';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pw-toggle';
+      const paint = (shown) => {
+        btn.innerHTML = icon(shown ? 'eyeOff' : 'eye', 20);
+        btn.setAttribute('aria-label', t(shown ? 'auth.hidePassword' : 'auth.showPassword'));
+        btn.title = btn.getAttribute('aria-label');
+        btn.setAttribute('aria-pressed', String(shown));
+      };
+      paint(false);
+      btn.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        paint(show);
+        input.focus();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
   function confirmDialog({ title, message, confirmLabel, danger }) {
     return new Promise((resolve) => {
       let answered = false;
@@ -119,15 +137,12 @@ const UI = (() => {
     });
   }
 
-  // ---------- Form helpers ----------
-  /** Reads all named fields of a form into an object. */
   function formValues(form) {
     const data = {};
     new FormData(form).forEach((v, k) => { data[k] = typeof v === 'string' ? v.trim() : v; });
     form.querySelectorAll('input[type=checkbox]').forEach((c) => { if (c.name) data[c.name] = c.checked; });
     return data;
   }
-  /** Shows error messages under fields. errors = { fieldName: 'i18n.key' } */
   function showErrors(form, errors) {
     form.querySelectorAll('.error-text[data-for]').forEach((e) => e.remove());
     form.querySelectorAll('.invalid').forEach((e) => { e.classList.remove('invalid'); e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
@@ -138,7 +153,6 @@ const UI = (() => {
       msg.dataset.for = name;
       msg.textContent = t(key);
       if (!input) {
-        // No field with that name: show the message at the top of the form so it isn't lost.
         msg.setAttribute('role', 'alert');
         form.prepend(msg);
         return;
@@ -153,7 +167,6 @@ const UI = (() => {
     const firstBad = form.querySelector('.invalid:not([type=hidden])');
     if (firstBad) firstBad.focus();
     else if (form.querySelector('.invalid[type=hidden]')) {
-      // e.g. "pick at least one program": focus the first checkbox near the message
       const near = form.querySelector('.invalid[type=hidden]').closest('.field');
       const box = near && near.querySelector('input:not([type=hidden])');
       if (box) box.focus();
@@ -161,15 +174,6 @@ const UI = (() => {
     return Object.keys(errors).length === 0;
   }
 
-  // ---------- Week calendar with a month header (used by every portal) ----------
-  /**
-   * opts = {
-   *   id: 'admin-cal',           unique id (used by mountCalendar)
-   *   weekStart: '2026-12-07',   Monday of the week to show
-   *   items: [{ date, html }],   what to show in each day (already sorted by time)
-   *   toolbar: '',               extra HTML on the right (filters...)
-   * }
-   */
   function calendar({ id, weekStart, items, toolbar = '' }) {
     const days = [0, 1, 2, 3, 4, 5].map((i) => Utils.addDays(weekStart, i));
     const today = Utils.today();
@@ -205,7 +209,6 @@ const UI = (() => {
         </div></div>
       </section>`;
   }
-  /** onChange(newWeekStart) is called when the user moves to another week. */
   function mountCalendar(root, id, weekStart, onChange) {
     const el = root.querySelector('#' + id);
     if (!el) return;
@@ -215,12 +218,8 @@ const UI = (() => {
     }));
   }
 
-  /** Colored tag for an announcement category. */
   const annTag = (cat) => `<span class="badge ann-${esc(cat || 'general')}">${esc(t('ann.cat.' + (cat || 'general')))}</span>`;
 
-  // ---------- Floating "+" button ----------
-  /** actions = [{ label, icon?, run() }]. One action: the button runs it.
-      Several actions: the button opens a small menu (speed dial). */
   function fab(actions) {
     const single = actions.length === 1;
     const label = single ? actions[0].label : t('common.create');
@@ -234,9 +233,6 @@ const UI = (() => {
         </button>
       </div>`;
   }
-  /* The + button slides away while scrolling down (so it never covers a link
-     like "See all") and comes back when scrolling up or after a short stop.
-     One listener for the whole app, because the button is redrawn on every page. */
   let fabScrollReady = false;
   function watchFabScroll() {
     if (fabScrollReady) return;
@@ -278,30 +274,23 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, passwordToggles, formValues, showErrors, programOptions };
 })();
 
-/* ---------- Error-message helpers (kept outside the block above on purpose,
-   so this file merges cleanly with other changes to UI's list). ---------- */
 Object.assign(UI, {
-  /** Red message that stays a bit longer. */
   errorToast(message, ms = 6000) { UI.toast(message, ms, 'error'); },
 
-  /** Shows the success message only if the change was really saved in the browser.
-      Returns true when saved. */
   savedToast(message) {
     if (Store.lastSaveOk()) { UI.toast(message); return true; }
     UI.errorToast(I18n.t('error.notSaved'), 8000);
     return false;
   },
 
-  /** For buttons on items that were removed or changed in another tab meanwhile. */
   goneToast() {
     UI.errorToast(I18n.t('error.gone'));
     App.render();
   },
 
-  /** Is a pop-up dialog open right now? */
   modalOpen() {
     const r = document.getElementById('modal-root');
     return !!(r && r.innerHTML.trim());

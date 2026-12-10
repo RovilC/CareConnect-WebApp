@@ -1,24 +1,9 @@
-/* =========================================================
-   scheduling.js: finds free time slots and checks conflicts.
-   ---------------------------------------------------------
-   This part is normal code, NOT AI, on purpose: checking
-   "is this therapist free?" must always be correct.
-   The AI (ai.js) only RANKS the free slots found here and
-   explains its choice. That keeps it reliable and uses fewer
-   free-tier AI requests.
-   ========================================================= */
-
+// Checks a session time for conflicts (hours, lunch break, therapist, child).
 const Scheduling = {
   overlaps(aStart, aEnd, bStart, bEnd) {
     return Utils.timeToMinutes(aStart) < Utils.timeToMinutes(bEnd) && Utils.timeToMinutes(bStart) < Utils.timeToMinutes(aEnd);
   },
 
-  /**
-   * Returns a list of problems with a proposed session, or [] if it's fine.
-   * @param {{childId, therapistId, date, start, end}} s
-   * @param {string} [ignoreId] session id to skip (when editing)
-   */
-  /** The lunch break. No sessions are booked from 12:00 to 13:00. */
   LUNCH: ['12:00', '13:00'],
 
   conflicts(s, ignoreId) {
@@ -45,16 +30,11 @@ const Scheduling = {
       if (o.id === ignoreId || o.date !== s.date) return;
       if (!Scheduling.overlaps(s.start, s.end, o.start, o.end)) return;
       if (o.childId === s.childId) problems.push('childBusy');
-      // Playgroup is a group class, so one therapist can have several children at the same time.
       if (o.therapistId === s.therapistId && !(o.program === 'PG' && s.program === 'PG' && o.start === s.start)) problems.push('therapistBusy');
     });
     return [...new Set(problems)];
   },
 
-  /**
-   * Find conflict-free slots for a child and program.
-   * @returns {Array<{date, start, end, therapistId}>}
-   */
   findFreeSlots({ childId, program, preference = 'any', days = 14, minHoursAhead = CENTER.cancelCutoffHours }) {
     const prog = PROGRAMS.find((p) => p.code === program);
     const duration = prog ? prog.duration : 60;
@@ -67,7 +47,6 @@ const Scheduling = {
     for (let i = 0; i <= days; i++) {
       const date = Utils.addDays(start, i);
       for (let m = open; m + duration <= close; m += 60) {
-        // Skip the lunch break.
         if (Scheduling.overlaps(Utils.minutesToTime(m), Utils.minutesToTime(m + duration), Scheduling.LUNCH[0], Scheduling.LUNCH[1])) continue;
         if (preference === 'morning' && m >= 12 * 60) continue;
         if (preference === 'afternoon' && m < 12 * 60) continue;
@@ -82,7 +61,6 @@ const Scheduling = {
     return results;
   },
 
-  /** How many sessions a therapist has in the week of `date` (used to balance workload). */
   therapistLoad(therapistId, date) {
     const monday = Utils.startOfWeek(date);
     const sunday = Utils.addDays(monday, 6);

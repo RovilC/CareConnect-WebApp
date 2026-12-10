@@ -1,12 +1,4 @@
-/* =========================================================
-   i18n.js: English and Filipino text
-   ---------------------------------------------------------
-   All words shown on screen live here. Use I18n.t('key').
-   {name} style placeholders are filled in with values:
-     I18n.t('parent.with', { name: 'Ms. Maria' })
-   To add a word: add the same key to BOTH en and fil.
-   ========================================================= */
-
+// All text on screen in English and Filipino. Use I18n.t('key').
 const STRINGS = {
   en: {
     'common.age': 'Age {n}', 'common.approve': 'Approve', 'common.back': 'Back', 'common.cancel': 'Cancel', 'common.child': 'Child',
@@ -39,6 +31,7 @@ const STRINGS = {
     'auth.welcome': 'Welcome back', 'auth.subtitle': 'Sign in to St. Jude Therapy Center.',
     'auth.email': 'Email', 'auth.password': 'Password', 'auth.remember': 'Keep me signed in', 'auth.forgot': 'Forgot password?',
     'auth.signIn': 'Sign in', 'auth.signOut': 'Sign out',
+    'auth.showPassword': 'Show password', 'auth.hidePassword': 'Hide password', 'auth.logoutConfirm': 'Are you sure you want to log out?',
     'auth.noAccount': 'Accounts are created by the center. Ask the front desk if you don’t have one.',
     'auth.demoTitle': 'Demo accounts:', 'auth.demoHint': 'tap one to sign in.', 'auth.demoParent': 'Parent (Ana)', 'auth.demoTherapist': 'Therapist (Maria)', 'auth.demoAdmin': 'Admin',
     'auth.errRequired': 'Please enter your email and password.', 'auth.errWrong': 'Wrong email or password.', 'auth.errInactive': 'This account is deactivated. Please contact the center.',
@@ -192,6 +185,7 @@ const STRINGS = {
     'auth.welcome': 'Maligayang pagbabalik', 'auth.subtitle': 'Mag-sign in sa St. Jude Therapy Center.',
     'auth.email': 'Email', 'auth.password': 'Password', 'auth.remember': 'Manatiling naka-sign in', 'auth.forgot': 'Nakalimutan ang password?',
     'auth.signIn': 'Mag-sign in', 'auth.signOut': 'Mag-sign out',
+    'auth.showPassword': 'Ipakita ang password', 'auth.hidePassword': 'Itago ang password', 'auth.logoutConfirm': 'Sigurado ka bang gusto mong mag-log out?',
     'auth.noAccount': 'Ang center ang gumagawa ng mga account. Magtanong sa front desk kung wala ka pa nito.',
     'auth.demoTitle': 'Mga demo account:', 'auth.demoHint': 'pindutin para mag-sign in.', 'auth.demoParent': 'Magulang (Ana)', 'auth.demoTherapist': 'Therapist (Maria)', 'auth.demoAdmin': 'Admin',
     'auth.errRequired': 'Ilagay ang iyong email at password.', 'auth.errWrong': 'Mali ang email o password.', 'auth.errInactive': 'Naka-deactivate ang account na ito. Makipag-ugnayan sa center.',
@@ -315,7 +309,6 @@ const STRINGS = {
   }
 };
 
-/* ---------- Text for error messages (added with the error-handling fixes) ---------- */
 Object.assign(STRINGS.en, {
   'error.notSaved': 'Your change could not be saved on this device (browser storage is full or blocked). It will be lost when you close this page.',
   'error.gone': 'This item was changed or removed (maybe in another tab). The page has been refreshed.',
@@ -422,7 +415,6 @@ Object.assign(STRINGS.fil, {
   'inq.replySavedOnly': 'Na-save ang sagot mo. Hindi minarkahang Nasagot na.'
 });
 
-/* ---------- Text for cloud mode (Firebase) ---------- */
 Object.assign(STRINGS.en, {
   'common.loading': 'Loading…',
   'error.cloudStart': 'CareConnect could not connect to the server. Check your internet connection and try again.',
@@ -450,7 +442,6 @@ Object.assign(STRINGS.fil, {
   'profile.emailLocked': 'Para palitan ang sign-in email, makipag-ugnayan sa admin ng center.'
 });
 
-/* ---------- Editing accounts, rescheduling, progress history ---------- */
 Object.assign(STRINGS.en, {
   'admin.edit': 'Edit', 'admin.editChild': 'Edit child', 'admin.editParent': 'Edit {name}', 'admin.editTherapist': 'Edit {name}',
   'admin.editChildTitle': 'Edit {name}', 'admin.accountSaved': 'Account updated.', 'admin.childSaved': '{name}\'s details were updated.',
@@ -472,6 +463,64 @@ Object.assign(STRINGS.fil, {
   'parent.historyHint': 'Lahat ng buod na sinuri at ibinahagi ng mga therapist ni {name}, pinakabago muna.'
 });
 
+Object.assign(STRINGS.en, {
+  'inq.to': 'To: {email}',
+  'inq.sendEmail': 'Send email',
+  'inq.sending': 'Sending…',
+  'inq.tryAgain': 'Try again',
+  'inq.useMailApp': 'Use my email app',
+  'inq.orMailApp': 'You can try again, or send it from your own email app.',
+  'inq.emailHint': 'The family gets this by email from the center. When they answer, it goes to the center\'s inbox.',
+  'inq.emailHintDemo': 'Demo mode: no real email is sent. With Firebase on, this sends a real email.',
+  'inq.emailSent': 'Email sent to {email}. Inquiry marked Replied.',
+  'inq.emailSentDemo': 'Demo mode: email to {email} was not really sent. Inquiry marked Replied.',
+  'inq.emailFailed': 'The email could not be sent.',
+  'inq.emailLimit': 'The monthly email limit was reached.',
+  'inq.emailTimeout': 'Sending took too long.',
+  'inq.emailOff': 'Email sending is not set up.',
+  'inq.earlierReplies': 'Earlier replies ({n})',
+  'inq.repliesSent': 'Replies sent',
+  'inq.emailedOn': 'Emailed {date}',
+  'inq.savedOn': 'Saved {date}',
+  'inq.replyPlaceholder': 'Hi {name}, thank you for reaching out…'
+});
+Object.assign(STRINGS.fil, {
+  'inq.to': 'Para kay: {email}',
+  'inq.sendEmail': 'Ipadala ang email',
+  'inq.sending': 'Ipinapadala…',
+  'inq.tryAgain': 'Subukan muli',
+  'inq.useMailApp': 'Gamitin ang email app ko',
+  'inq.orMailApp': 'Puwedeng subukan muli, o ipadala mula sa sarili mong email app.',
+  'inq.emailHint': 'Matatanggap ito ng pamilya sa email mula sa center. Kapag sumagot sila, papasok ito sa inbox ng center.',
+  'inq.emailHintDemo': 'Demo mode: walang totoong email na ipapadala. Kapag naka-on ang Firebase, magpapadala ito ng totoong email.',
+  'inq.emailSent': 'Naipadala ang email kay {email}. Minarkahang Nasagot na.',
+  'inq.emailSentDemo': 'Demo mode: hindi talaga naipadala ang email kay {email}. Minarkahang Nasagot na.',
+  'inq.emailFailed': 'Hindi naipadala ang email.',
+  'inq.emailLimit': 'Naabot na ang limit ng email ngayong buwan.',
+  'inq.emailTimeout': 'Masyadong natagalan ang pagpapadala.',
+  'inq.emailOff': 'Hindi pa naka-set up ang pagpapadala ng email.',
+  'inq.earlierReplies': 'Mga naunang sagot ({n})',
+  'inq.repliesSent': 'Mga naipadalang sagot',
+  'inq.emailedOn': 'Na-email {date}',
+  'inq.savedOn': 'Na-save {date}',
+  'inq.replyPlaceholder': 'Hi {name}, salamat sa pagtatanong…'
+});
+
+Object.assign(STRINGS.en, {
+  'center.title': 'Center details', 'center.edit': 'Edit', 'center.hint': 'Shown on the public page and in emails to families.',
+  'center.address': 'Address', 'center.phone': 'Mobile number', 'center.landline': 'Landline', 'center.email': 'Email',
+  'center.facebook': 'Facebook page', 'center.hours': 'Hours', 'center.opens': 'Opens', 'center.closes': 'Closes',
+  'center.errLink': 'Enter a full link that starts with https://', 'center.errHours': 'Closing time must be after opening time.',
+  'center.saved': 'Center details saved.'
+});
+Object.assign(STRINGS.fil, {
+  'center.title': 'Detalye ng center', 'center.edit': 'I-edit', 'center.hint': 'Makikita sa pampublikong page at sa mga email sa pamilya.',
+  'center.address': 'Address', 'center.phone': 'Mobile number', 'center.landline': 'Landline', 'center.email': 'Email',
+  'center.facebook': 'Facebook page', 'center.hours': 'Oras', 'center.opens': 'Bukas', 'center.closes': 'Sarado',
+  'center.errLink': 'Ilagay ang buong link na nagsisimula sa https://', 'center.errHours': 'Dapat mas huli ang oras ng pagsara kaysa pagbukas.',
+  'center.saved': 'Na-save ang detalye ng center.'
+});
+
 const I18n = {
   lang: SafeStorage.get('careconnect-lang') === 'fil' ? 'fil' : 'en',
 
@@ -490,7 +539,6 @@ const I18n = {
     SafeStorage.set('careconnect-lang', this.lang);
   },
 
-  /** For data saved in both languages, like { en: '...', fil: '...' }. Plain strings pass through. */
   pick(value) {
     if (value && typeof value === 'object') return value[this.lang] || value.en || '';
     return value || '';

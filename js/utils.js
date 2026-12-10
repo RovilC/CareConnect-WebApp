@@ -1,9 +1,5 @@
-/* =========================================================
-   utils.js: small helper functions used everywhere.
-   ========================================================= */
-
+// Small helpers: dates, times, formatting, validation.
 const Utils = {
-  /** Escape text before putting it inside HTML, so user input can't inject tags. */
   esc(value) {
     return String(value ?? '')
       .replace(/&/g, '&amp;')
@@ -13,20 +9,12 @@ const Utils = {
       .replace(/'/g, '&#39;');
   },
 
-  /** Short random id, e.g. "s_k3j9x2". */
   uid(prefix = 'id') {
     return prefix + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
   },
 
-  /* ---------- Dates ----------
-     Dates are stored as "YYYY-MM-DD" strings and times as "HH:MM" (24-hour).
-     This keeps them simple to compare, sort and save. */
-
-  /** The center's time zone. "Today" and the 24-hour cancel rule follow the center's clock,
-      even if a phone is set to another time zone. */
   TIME_ZONE: 'Asia/Manila',
 
-  /** Current wall-clock time at the center, as a Date whose local fields match Manila time. */
   now() {
     try {
       const parts = new Intl.DateTimeFormat('en-US', {
@@ -35,7 +23,7 @@ const Utils = {
       }).formatToParts(new Date()).reduce((o, p) => { o[p.type] = p.value; return o; }, {});
       return new Date(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
     } catch (e) {
-      return new Date(); // very old browser without time zone support
+      return new Date();
     }
   },
 
@@ -49,7 +37,6 @@ const Utils = {
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   },
-  /** "YYYY-MM-DD" -> Date. Anything else gives an Invalid Date instead of crashing. */
   parseDate(iso) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
     if (!match) return new Date(NaN);
@@ -61,14 +48,12 @@ const Utils = {
     d.setDate(d.getDate() + n);
     return Utils.toISODate(d);
   },
-  /** Monday of the week that contains the given date. */
   startOfWeek(iso) {
     const d = Utils.parseDate(iso);
-    const diff = (d.getDay() + 6) % 7; // Monday = 0
+    const diff = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() - diff);
     return Utils.toISODate(d);
   },
-  /** Date + time as a real Date object. */
   toDateTime(iso, time) {
     const d = Utils.parseDate(iso);
     const [h, m] = String(time || '').split(':').map(Number);
@@ -88,7 +73,6 @@ const Utils = {
   },
   weekdayShort(iso) { return Utils.formatDate(iso, { weekday: 'short' }); },
   dayNumber(iso) { const d = Utils.parseDate(iso); return isNaN(d) ? '' : d.getDate(); },
-  /** "14:00" -> "2:00 PM" */
   formatTime(time) {
     if (!Utils.isTime(time)) return '';
     const [h, m] = time.split(':').map(Number);
@@ -127,18 +111,14 @@ const Utils = {
   isValidEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); },
   isValidPhone(v) { return /^(09|\+639)\d{9}$/.test(String(v).replace(/[\s-]/g, '')); },
 
-  /** Download a calendar file (.ics) so parents can add a session to Google/Apple/Outlook calendar. */
   downloadICS({ title, description, date, start, end, location }) {
     if (!Utils.isISODate(date) || !Utils.isTime(start) || !Utils.isTime(end)) return false;
-    // Session times are Manila time (UTC+8, no daylight saving). Write them in UTC ("Z")
-    // so every calendar app shows the right hour, whatever the phone's time zone.
     const utc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const fmt = (iso, time) => {
       const [y, m, d] = iso.split('-').map(Number);
       const [h, min] = time.split(':').map(Number);
       return utc(new Date(Date.UTC(y, m - 1, d, h - 8, min)));
     };
-    // Calendar files need commas, semicolons, backslashes and new lines escaped.
     const text = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n/g, '\\n');
     const stamp = utc(new Date());
     const ics = [

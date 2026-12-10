@@ -1,14 +1,9 @@
-/* =========================================================
-   views/therapist.js: Therapist portal
-   Today · Session notes (+ AI parent summary) · My children
-   ========================================================= */
-
+// Therapist portal pages.
 const TherapistViews = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
   const childName = (id) => Store.children.fullName(Store.children.get(id));
 
-  /** My sessions that already happened (or are happening) and have no notes yet. */
   function needingNotes(user) {
     const now = Utils.now();
     return Store.sessions.ofTherapist(user.id)
@@ -27,7 +22,6 @@ const TherapistViews = (() => {
     App.go('therapist', 'notes');
   }
 
-  /** Summary card that shows a short list of what it counts on hover (or tap/focus on phones). */
   function kpiCard(label, value, rows, emptyText) {
     return `<div class="card kpi-peek" tabindex="0">
       <div class="label">${esc(label)}</div><div class="kpi-value">${value}</div>
@@ -37,7 +31,6 @@ const TherapistViews = (() => {
   const peekRow = (left, main, program) =>
     `<div class="peek-row"><span class="peek-time">${esc(left)}</span><span class="peek-main">${esc(main)}</span>${program ? `<span class="badge prog-${program}">${esc(program)}</span>` : ''}</div>`;
 
-  /* ================= TODAY ================= */
   const home = {
     render(user) {
       const today = Utils.today();
@@ -85,7 +78,6 @@ const TherapistViews = (() => {
     }
   };
 
-  /* ================= SESSION NOTES ================= */
   const notes = {
     render(user) {
       const now = Utils.now();
@@ -157,7 +149,6 @@ const TherapistViews = (() => {
       const savedText = form.text.value;
       const unsaved = () => form.text.value.trim() !== savedText.trim();
 
-      // Picking another session would throw away notes that weren't saved: ask first.
       el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', async () => {
         if (b.dataset.pick === sessionId) return;
         if (unsaved()) {
@@ -167,12 +158,10 @@ const TherapistViews = (() => {
         SafeStorage.set('cc-note-session', b.dataset.pick, 'session');
         App.render();
       }));
-      // Closing the tab or reloading with unsaved notes: the browser asks "Leave site?".
       window.onbeforeunload = () => (form.isConnected && unsaved() ? true : undefined);
 
       const saveNote = (extra = {}) => {
         const existing = Store.notes.forSession(sessionId);
-        // Notes changed after the parent summary was sent: remind the therapist to update it.
         if (existing && existing.summaryStatus === 'approved' && form.text.value.trim() !== (existing.text || '') && !('summaryStatus' in extra)) {
           extra = { ...extra, summaryOutdated: true };
         }
@@ -183,10 +172,15 @@ const TherapistViews = (() => {
         });
       };
 
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!UI.showErrors(form, form.text.value.trim() ? {} : { text: 'form.required' })) return;
-        saveNote();
+        try {
+          await saveNote();
+        } catch (err) {
+          console.error(err);
+          return UI.errorToast(t('error.cloudSave'));
+        }
         if (!Store.lastSaveOk()) return UI.savedToast('');
         if (session.status === 'confirmed' && Utils.toDateTime(session.date, session.end) <= Utils.now()) Store.sessions.update(session.id, { status: 'completed' });
         UI.savedToast(t('therapist.notesSaved'));
@@ -206,13 +200,11 @@ const TherapistViews = (() => {
           const summary = await AI.summarize({ noteText: text, child, therapist: user, program: session.program });
           if (!summary || !String(summary).trim()) throw new Error('empty summary');
           const existing = Store.notes.forSession(sessionId);
-          Store.notes.save({
+          await Store.notes.save({
             id: existing ? existing.id : undefined,
             sessionId, childId: session.childId, therapistId: user.id,
             text, summary: String(summary).trim(), summaryStatus: 'draft', summaryOutdated: false
           });
-          // If the therapist moved to another session while the AI was working,
-          // keep them where they are and just tell them the draft is ready.
           const shown = document.querySelector('.notes-editor');
           if (!shown || shown.dataset.sessionId !== sessionId) {
             UI.toast(t('therapist.draftReady', { name: child.firstName }));
@@ -229,7 +221,7 @@ const TherapistViews = (() => {
       });
 
       const approveBtn = el.querySelector('#approve-summary');
-      if (approveBtn) approveBtn.addEventListener('click', () => {
+      if (approveBtn) approveBtn.addEventListener('click', async () => {
         const box = el.querySelector('#summary-text');
         const summary = box.value.trim();
         const msg = el.querySelector('#summary-error');
@@ -237,7 +229,12 @@ const TherapistViews = (() => {
         const child = Store.children.get(session.childId);
         if (!child) return UI.goneToast();
         const at = new Date().toISOString();
-        saveNote({ summary, summaryStatus: 'approved', approvedSummary: summary, approvedAt: at, summaryOutdated: false });
+        try {
+          await saveNote({ summary, summaryStatus: 'approved', approvedSummary: summary, approvedAt: at, summaryOutdated: false });
+        } catch (err) {
+          console.error(err);
+          return UI.errorToast(t('error.cloudSave'));
+        }
         Store.notifications.send(child.parentId, {
           en: `A new progress summary for ${child.firstName} is ready.`,
           fil: `May bagong buod ng progreso para kay ${child.firstName}.`
@@ -248,7 +245,6 @@ const TherapistViews = (() => {
 
       const editApproved = el.querySelector('#edit-approved');
       if (editApproved) editApproved.addEventListener('click', () => {
-        // Parents keep seeing the approved text until the new version is approved.
         const n = Store.notes.forSession(sessionId);
         saveNote({ summaryStatus: 'draft', approvedSummary: (n && (n.approvedSummary || n.summary)) || '' });
         App.render();
@@ -268,7 +264,6 @@ const TherapistViews = (() => {
       </div>`;
   }
 
-  /* ================= MY CHILDREN ================= */
   let childrenView = SafeStorage.get('cc-therapist-view') || 'cards';
   let childWeek = null;
   const children = {

@@ -1,30 +1,8 @@
-/* =========================================================
-   ai.js: AI FEATURES (emerging technology)
-   ---------------------------------------------------------
-   Three features use AI:
-     1. Parent chatbot           -> AI.chat()
-     2. Progress summaries       -> AI.summarize()
-     3. Smart scheduling (rank)  -> AI.rankSlots()
-
-   MODE 'mock' (default): answers are made by simple rules in
-   this file, so the demo works offline with no API key.
-
-   MODE 'firebase' (cloud mode): real Google Gemini through
-   Firebase AI Logic (js/ai-firebase.mjs). No server needed.
-
-   MODE 'live': calls a real LLM through YOUR serverless
-   function instead. See
-   serverless-example/netlify/functions/ai.js and the README.
-   NEVER put an API key in this file: anyone can read browser JS.
-   ========================================================= */
-
+// AI features: parent chatbot, progress summaries, smart scheduling (Gemini in cloud mode, built-in rules otherwise).
 const AI_CONFIG = {
-  // 'firebase' = real Gemini through Firebase AI Logic (used automatically in cloud mode)
-  // 'live'     = real AI through your own serverless function (endpoint below)
-  // 'mock'     = built-in sample answers (demo mode, no internet needed)
   mode: (typeof Cloud !== 'undefined' && Cloud.enabled) ? 'firebase' : 'mock',
-  endpoint: '/.netlify/functions/ai', // only for 'live'
-  timeoutMs: 15000                     // give up on the AI after 15 seconds
+  endpoint: '/.netlify/functions/ai',
+  timeoutMs: 15000
 };
 
 const AI = (() => {
@@ -32,8 +10,6 @@ const AI = (() => {
   const L = () => I18n.lang;
   const progName = (code) => (PROGRAMS.find((p) => p.code === code) || {}).name || code;
 
-  /** Sends a prompt to the serverless function. Only used in 'live' mode.
-      Always returns a non-empty string, or throws. */
   async function callLLM(system, prompt) {
     if (!navigator.onLine) throw new Error('offline');
     if (AI_CONFIG.mode === 'firebase') {
@@ -63,8 +39,6 @@ const AI = (() => {
     }
   }
 
-  /** Tries the real AI; if it fails (offline, timeout, bad answer), uses the built-in rules
-      so the feature still works. `fallbackUsed` tells the screen to say so. */
   let fallbackUsed = false;
   async function liveOrFallback(liveFn, mockFn) {
     fallbackUsed = false;
@@ -80,14 +54,6 @@ const AI = (() => {
     }
   }
 
-  /* ---------------------------------------------------------
-     1) PARENT CHATBOT
-     The bot only knows the logged-in parent's own children,
-     the center's info, and the programs. It never gives
-     medical advice.
-     --------------------------------------------------------- */
-
-  /** Facts the chatbot is allowed to use, for one parent. */
   function parentContext(user) {
     const kids = Store.children.ofParent(user.id);
     return kids.map((c) => {
@@ -120,10 +86,8 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
     const kids = Store.children.ofParent(user.id);
     const named = kids.filter((c) => m.includes(c.firstName.toLowerCase()));
     const targets = named.length ? named : kids;
-    // Match words from their start, so "which" doesn't count as "hi" and "this" doesn't count as "hi".
     const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const has = (...words) => words.some((w) => new RegExp('(^|[^a-z\u00C0-\u024F])' + escapeRe(w)).test(m));
-    // Whole words only (for short words like "hi").
     const hasWord = (...words) => words.some((w) => new RegExp('(^|[^a-z])' + escapeRe(w) + '($|[^a-z])').test(m));
 
     if (has('medicine', 'gamot', 'diagnos', 'sick', 'sakit', 'fever', 'lagnat', 'therapy plan', 'medical')) {
@@ -169,7 +133,6 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
       }).join('\n');
     }
 
-    // ("bukas" means both "open" and "tomorrow"; it is treated as "tomorrow" below.)
     if (has('hour', 'open', 'oras', 'address', 'where', 'saan', 'contact', 'phone', 'number', 'numero', 'tawag')) {
       return fil
         ? `Bukas ang center Lunes hanggang Sabado, ${Utils.formatTime(CENTER.openTime)} hanggang ${Utils.formatTime(CENTER.closeTime)}. Maaari kang tumawag sa ${CENTER.phone}.`
@@ -197,11 +160,6 @@ To cancel or request sessions, tell them to use the Schedule page (cancel at lea
       : `Sorry, I don’t know that yet. You can ask me about schedules, programs, cancelling, or progress. For anything else, call the center at ${CENTER.phone}.`;
   }
 
-  /* ---------------------------------------------------------
-     2) PROGRESS SUMMARY
-     Turns a therapist's short clinical notes into a friendly
-     summary for parents. The therapist must approve it first.
-     --------------------------------------------------------- */
   async function summarize({ noteText, child, therapist, program }) {
     return liveOrFallback(
       () => liveSummary({ noteText, child, therapist, program }),
@@ -218,13 +176,11 @@ Mention one thing that went well, one thing still being worked on, and end with 
 
   function mockSummary({ noteText, child, therapist, program }) {
     const fil = L() === 'fil';
-    // Make shorthand friendlier: "x3" -> "3 times", "w/" -> "with", "7/10 trials" -> "7 out of 10 tries"
     const clean = (s) => s
       .replace(/(\d+)\s*\/\s*(\d+)\s*trials?/gi, '$1 out of $2 tries')
       .replace(/\bx(\d+)\b/gi, '$1 times')
       .replace(/\bw\//gi, 'with ')
       .replace(/\s+/g, ' ').trim();
-    // Split into sentences. (No regex "lookbehind" here: older iPhones can't read it.)
     const parts = noteText.replace(/\.\s+/g, '.\n').split(/\n+/).map((s) => s.trim()).filter(Boolean);
     const homeIdx = parts.findIndex((p) => /^home\s*:/i.test(p));
     const home = homeIdx >= 0 ? clean(parts.splice(homeIdx, 1)[0].replace(/^home\s*:\s*/i, '')).replace(/\.$/, '') : '';
@@ -241,11 +197,6 @@ Mention one thing that went well, one thing still being worked on, and end with 
       (home ? `At home, try this: ${home}.` : 'Keep practicing what was learned at home.');
   }
 
-  /* ---------------------------------------------------------
-     3) SMART SCHEDULING
-     Scheduling.findFreeSlots() finds slots with no conflicts.
-     AI picks the best 3 and says why.
-     --------------------------------------------------------- */
   async function rankSlots({ slots, childId, program }) {
     if (!slots.length) return [];
     return liveOrFallback(
@@ -262,7 +213,7 @@ Mention one thing that went well, one thing still being worked on, and end with 
 Reply ONLY with JSON: [{"index": number, "reason": "one short sentence in ${L() === 'fil' ? 'Filipino' : 'English'}"}]`;
     const text = await callLLM(system, JSON.stringify({ slots: slots.slice(0, 40), history, therapistLoads: loads }));
     const offered = slots.slice(0, 40);
-    const picks = JSON.parse(text.replace(/```json|```/g, '').trim()); // bad JSON throws -> basic ranking is used
+    const picks = JSON.parse(text.replace(/```json|```/g, '').trim());
     if (!Array.isArray(picks)) throw new Error('AI ranking was not a list');
     const used = new Set();
     const ranked = picks
@@ -294,7 +245,6 @@ Reply ONLY with JSON: [{"index": number, "reason": "one short sentence in ${L() 
       return { ...s, score, reason: reasons.length ? capitalize(reasons.slice(0, 2).join(fil ? ' at ' : ' and ')) : (fil ? 'Walang banggaan' : 'No conflicts') };
     });
     scored.sort((a, b) => b.score - a.score);
-    // Avoid three slots on the same day.
     const picked = [];
     for (const s of scored) {
       if (picked.filter((p) => p.date === s.date).length >= 1 && scored.length > 6) continue;

@@ -1,12 +1,4 @@
-/* =========================================================
-   i18n.js: English and Filipino text
-   ---------------------------------------------------------
-   All words shown on screen live here. Use I18n.t('key').
-   {name} style placeholders are filled in with values:
-     I18n.t('parent.with', { name: 'Ms. Maria' })
-   To add a word: add the same key to BOTH en and fil.
-   ========================================================= */
-
+// All text on screen in English and Filipino. Use I18n.t('key').
 const STRINGS = {
   en: {
     'common.age': 'Age {n}', 'common.approve': 'Approve', 'common.back': 'Back', 'common.cancel': 'Cancel', 'common.child': 'Child',
@@ -317,7 +309,6 @@ const STRINGS = {
   }
 };
 
-/* ---------- Text for error messages (added with the error-handling fixes) ---------- */
 Object.assign(STRINGS.en, {
   'error.notSaved': 'Your change could not be saved on this device (browser storage is full or blocked). It will be lost when you close this page.',
   'error.gone': 'This item was changed or removed (maybe in another tab). The page has been refreshed.',
@@ -424,7 +415,6 @@ Object.assign(STRINGS.fil, {
   'inq.replySavedOnly': 'Na-save ang sagot mo. Hindi minarkahang Nasagot na.'
 });
 
-/* ---------- Text for cloud mode (Firebase) ---------- */
 Object.assign(STRINGS.en, {
   'common.loading': 'Loading…',
   'error.cloudStart': 'CareConnect could not connect to the server. Check your internet connection and try again.',
@@ -452,7 +442,6 @@ Object.assign(STRINGS.fil, {
   'profile.emailLocked': 'Para palitan ang sign-in email, makipag-ugnayan sa admin ng center.'
 });
 
-/* ---------- Editing accounts, rescheduling, progress history ---------- */
 Object.assign(STRINGS.en, {
   'admin.edit': 'Edit', 'admin.editChild': 'Edit child', 'admin.editParent': 'Edit {name}', 'admin.editTherapist': 'Edit {name}',
   'admin.editChildTitle': 'Edit {name}', 'admin.accountSaved': 'Account updated.', 'admin.childSaved': '{name}\'s details were updated.',
@@ -474,7 +463,6 @@ Object.assign(STRINGS.fil, {
   'parent.historyHint': 'Lahat ng buod na sinuri at ibinahagi ng mga therapist ni {name}, pinakabago muna.'
 });
 
-/* ---------- Text for sending inquiry replies by email (EmailJS) ---------- */
 Object.assign(STRINGS.en, {
   'inq.to': 'To: {email}',
   'inq.sendEmail': 'Send email',
@@ -518,6 +506,21 @@ Object.assign(STRINGS.fil, {
   'inq.replyPlaceholder': 'Hi {name}, salamat sa pagtatanong…'
 });
 
+Object.assign(STRINGS.en, {
+  'center.title': 'Center details', 'center.edit': 'Edit', 'center.hint': 'Shown on the public page and in emails to families.',
+  'center.address': 'Address', 'center.phone': 'Mobile number', 'center.landline': 'Landline', 'center.email': 'Email',
+  'center.facebook': 'Facebook page', 'center.hours': 'Hours', 'center.opens': 'Opens', 'center.closes': 'Closes',
+  'center.errLink': 'Enter a full link that starts with https://', 'center.errHours': 'Closing time must be after opening time.',
+  'center.saved': 'Center details saved.'
+});
+Object.assign(STRINGS.fil, {
+  'center.title': 'Detalye ng center', 'center.edit': 'I-edit', 'center.hint': 'Makikita sa pampublikong page at sa mga email sa pamilya.',
+  'center.address': 'Address', 'center.phone': 'Mobile number', 'center.landline': 'Landline', 'center.email': 'Email',
+  'center.facebook': 'Facebook page', 'center.hours': 'Oras', 'center.opens': 'Bukas', 'center.closes': 'Sarado',
+  'center.errLink': 'Ilagay ang buong link na nagsisimula sa https://', 'center.errHours': 'Dapat mas huli ang oras ng pagsara kaysa pagbukas.',
+  'center.saved': 'Na-save ang detalye ng center.'
+});
+
 const I18n = {
   lang: SafeStorage.get('careconnect-lang') === 'fil' ? 'fil' : 'en',
 
@@ -536,7 +539,6 @@ const I18n = {
     SafeStorage.set('careconnect-lang', this.lang);
   },
 
-  /** For data saved in both languages, like { en: '...', fil: '...' }. Plain strings pass through. */
   pick(value) {
     if (value && typeof value === 'object') return value[this.lang] || value.en || '';
     return value || '';

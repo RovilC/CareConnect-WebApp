@@ -1,8 +1,4 @@
-/* =========================================================
-   views/admin.js: Center Admin portal
-   Dashboard · Requests · Schedule · Accounts · Feedback · Announcements
-   ========================================================= */
-
+// Admin portal pages.
 const AdminViews = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
@@ -10,7 +6,6 @@ const AdminViews = (() => {
   const userName = (id) => (Store.users.get(id) || {}).name || '';
   const TOPICS = ['service', 'therapist', 'schedule', 'facility', 'app'];
 
-  /* ================= DASHBOARD ================= */
   const home = {
     render() {
       const today = Utils.today();
@@ -59,7 +54,6 @@ const AdminViews = (() => {
     ]
   };
 
-  /* ================= REQUESTS ================= */
   let requestTab = 'pending';
   const requests = {
     render() {
@@ -105,7 +99,6 @@ const AdminViews = (() => {
     const s = r && Store.sessions.get(r.sessionId);
     const child = r && Store.children.get(r.childId);
     if (!r || !s || !child) return UI.goneToast();
-    // Already handled (e.g. in another tab, or a double click).
     if (r.status !== 'pending') { UI.toast(t('admin.alreadyDecided')); return App.render(); }
     const when = `${s.date} ${Utils.formatTime(s.start)}`;
     if (r.type === 'new') {
@@ -129,7 +122,6 @@ const AdminViews = (() => {
     App.render();
   }
 
-  /* ================= SCHEDULE ================= */
   let weekStart = null;
   let therapistFilter = 'all';
   const schedule = {
@@ -177,7 +169,6 @@ const AdminViews = (() => {
         const btn = el.querySelector('#admin-cancel');
         if (btn) btn.addEventListener('click', async () => {
           close();
-          // Cancelling notifies the parent right away, so ask first.
           const ok = await UI.confirmDialog({ title: t('admin.cancelSession'), message: t('admin.cancelConfirm', { name: child ? child.firstName : '' }), confirmLabel: t('admin.cancelSession'), danger: true });
           if (!ok) return;
           const now = Store.sessions.get(s.id);
@@ -195,7 +186,6 @@ const AdminViews = (() => {
     });
   }
 
-  /** Create-schedule dialog, with conflict check and AI slot suggestion. */
   function createSchedule() {
     const kids = Store.children.all().filter((c) => (c.programs || []).length);
     if (!kids.length) { UI.errorToast(t('admin.noChildrenYet')); return; }
@@ -238,7 +228,6 @@ const AdminViews = (() => {
           form.end.value = Utils.minutesToTime(Utils.timeToMinutes(form.start.value || '09:00') + dur);
         };
         form.childId.addEventListener('change', () => {
-          // Only offer the programs this child is enrolled in.
           const c = Store.children.get(form.childId.value);
           const progs = (c && c.programs) || [];
           form.program.innerHTML = UI.programOptions(progs[0], progs);
@@ -252,7 +241,7 @@ const AdminViews = (() => {
         aiBtn.addEventListener('click', async () => {
           const area = el.querySelector('#cs-ai-area');
           area.innerHTML = `<div class="ai-box"><span class="muted">${esc(t('ai.thinking'))}</span></div>`;
-          aiBtn.disabled = true; // one suggestion at a time
+          aiBtn.disabled = true;
           try {
             const free = Scheduling.findFreeSlots({ childId: form.childId.value, program: form.program.value, minHoursAhead: 1 });
             const ranked = await AI.rankSlots({ slots: free, childId: form.childId.value, program: form.program.value });
@@ -270,7 +259,7 @@ const AdminViews = (() => {
           }
         });
 
-        el.querySelector('#cs-save').addEventListener('click', () => {
+        el.querySelector('#cs-save').addEventListener('click', async () => {
           const v = UI.formValues(form);
           const errors = {};
           ['childId', 'program', 'therapistId', 'date', 'start', 'end'].forEach((k) => { if (!v[k]) errors[k] = 'form.required'; });
@@ -288,7 +277,12 @@ const AdminViews = (() => {
           }
           const child = Store.children.get(v.childId);
           if (!child) return UI.goneToast();
-          planned.forEach((p) => Store.sessions.create({ ...p, status: 'confirmed' }));
+          try {
+            await Store.sessions.createMany(planned.map((p) => ({ ...p, status: 'confirmed' })));
+          } catch (e) {
+            console.error(e);
+            return UI.errorToast(t('error.cloudSave'));
+          }
           Store.notifications.send(child.parentId, {
             en: `New ${UI.programName(v.program)} session(s) scheduled for ${child.firstName}, starting ${v.date}.`,
             fil: `May bagong sesyon sa ${UI.programName(v.program)} para kay ${child.firstName}, simula ${v.date}.`
@@ -301,7 +295,6 @@ const AdminViews = (() => {
     });
   }
 
-  /* ================= ACCOUNTS ================= */
   let accountTab = 'parents';
   let search = '';
   const accounts = {
@@ -350,7 +343,6 @@ const AdminViews = (() => {
     ],
     mount(el) {
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { accountTab = b.dataset.tab; App.render(); }));
-      // Typing in the search box only redraws the table, not the whole page.
       const input = el.querySelector('#acc-search');
       input.addEventListener('input', () => {
         search = input.value;
@@ -380,7 +372,6 @@ const AdminViews = (() => {
       if (!u) return UI.goneToast();
       const deactivating = u.status !== 'inactive';
       if (deactivating) {
-        // Tell the admin what happens to this person's upcoming sessions.
         const upcoming = Store.sessions.all().filter((s) => ['confirmed', 'requested'].includes(s.status) && Utils.toDateTime(s.date, s.start) > Utils.now() &&
           (u.role === 'therapist' ? s.therapistId === u.id : Store.children.ofParent(u.id).some((c) => c.id === s.childId)));
         const ok = await UI.confirmDialog({
@@ -396,7 +387,6 @@ const AdminViews = (() => {
     }));
   }
 
-  /** Birthday must be a real date, not in the future. Returns an error key or null. */
   function birthdayError(value, required) {
     if (!value) return required ? 'form.required' : null;
     if (!Utils.isISODate(value)) return 'form.badDate';
@@ -418,7 +408,6 @@ const AdminViews = (() => {
         <input type="hidden" name="programsCheck"></div>`;
   }
   function mountAge(form) {
-    // The birthday picker automatically fills in the age (from the proposal).
     form.childBirthday.addEventListener('change', () => { form.childAge.value = birthdayError(form.childBirthday.value) ? '' : Utils.ageFromBirthday(form.childBirthday.value); });
   }
   function readChild(form, errors) {
@@ -433,7 +422,6 @@ const AdminViews = (() => {
     return { firstName: v.childFirst, lastName: v.childLast, birthday: v.childBirthday, diagnosis: v.diagnosis, programs };
   }
 
-  /* ---------- Editing accounts and children ---------- */
   const emailNote = () => (Store.isCloud ? `<p class="muted small">${esc(t('admin.emailCloudNote'))}</p>` : '');
 
   function editParent(u) {
@@ -492,7 +480,6 @@ const AdminViews = (() => {
       onMount(el, close) {
         const form = el.querySelector('#et');
         const upcomingIn = (prog) => Store.sessions.ofTherapist(u.id).filter((s) => s.program === prog && ['confirmed', 'requested'].includes(s.status) && Utils.toDateTime(s.date, s.start) > Utils.now()).length;
-        // Warn when removing a program the therapist still has sessions in.
         form.addEventListener('change', () => {
           const removed = (u.programs || []).filter((c) => !form.querySelector(`[data-program="${c}"]`).checked);
           const n = removed.reduce((sum, c) => sum + upcomingIn(c), 0);
@@ -548,7 +535,6 @@ const AdminViews = (() => {
     });
   }
 
-  /* ---------- Reschedule a session ---------- */
   function rescheduleSession(s) {
     const child = Store.children.get(s.childId);
     const dur = Utils.timeToMinutes(s.end) - Utils.timeToMinutes(s.start);
@@ -670,7 +656,12 @@ const AdminViews = (() => {
             return UI.errorToast(t(r.error));
           }
           const parent = r.user;
-          Store.children.create({ parentId: parent.id, ...child });
+          try {
+            await Store.children.create({ parentId: parent.id, ...child });
+          } catch (e) {
+            console.error(e);
+            UI.errorToast(t('error.cloudSave'));
+          }
           close();
           UI.savedToast(t('admin.accountCreated'));
           accountTab = 'parents';
@@ -689,12 +680,17 @@ const AdminViews = (() => {
       onMount(el, close) {
         const form = el.querySelector('#ac');
         mountAge(form);
-        el.querySelector('#ac-save').addEventListener('click', () => {
+        el.querySelector('#ac-save').addEventListener('click', async () => {
           const errors = {};
           const child = readChild(form, errors);
           if (!UI.showErrors(form, errors)) return;
           if (!Store.users.get(parentId)) { close(); return UI.goneToast(); }
-          Store.children.create({ parentId, ...child });
+          try {
+            await Store.children.create({ parentId, ...child });
+          } catch (e) {
+            console.error(e);
+            return UI.errorToast(t('error.cloudSave'));
+          }
           close();
           UI.savedToast(t('admin.childAdded'));
           App.render();
@@ -751,7 +747,6 @@ const AdminViews = (() => {
     });
   }
 
-  /* ================= FEEDBACK SUMMARY ================= */
   let topicFilter = 'all';
   const feedback = {
     render() {
@@ -794,7 +789,6 @@ const AdminViews = (() => {
     }
   };
 
-  /* ================= ANNOUNCEMENTS ================= */
   const announcements = {
     render() {
       const list = Store.announcements.all();
@@ -832,11 +826,16 @@ const AdminViews = (() => {
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ann-save">${esc(t('admin.post'))}</button>`,
       onMount(m, close) {
         const form = m.querySelector('#ann-form');
-        const submit = () => {
+        const submit = async () => {
           const v = UI.formValues(form);
           if (!UI.showErrors(form, v.text ? {} : { text: 'form.required' })) return;
           const title = v.text;
-          Store.announcements.create({ title, category: v.category });
+          try {
+            await Store.announcements.create({ title, category: v.category });
+          } catch (e) {
+            console.error(e);
+            return UI.errorToast(t('error.cloudSave'));
+          }
           Store.notifications.sendToRole('parent', title);
           close();
           UI.savedToast(t('admin.annPosted'));
@@ -848,7 +847,6 @@ const AdminViews = (() => {
     });
   }
 
-  /* ================= INQUIRIES (from the public landing page) ================= */
   let inquiryFilter = 'new';
   const INQ_STATUSES = ['new', 'read', 'replied'];
   const inqBadge = (st) => `<span class="badge ${st === 'new' ? 'badge-orange' : st === 'replied' ? 'badge-green' : 'badge-grey'}">${esc(t('inq.status.' + st))}</span>`;
@@ -896,14 +894,11 @@ const AdminViews = (() => {
     }
   };
 
-  /** Every reply sent for an inquiry, oldest first. Older records only have "reply". */
   function replyHistory(q) {
     if (Array.isArray(q.replies) && q.replies.length) return q.replies;
     return q.reply ? [{ text: q.reply, at: q.repliedAt || '', emailed: q.status === 'replied' }] : [];
   }
 
-  /** Reply modal. With EmailJS set up (js/email-config.js) the email is sent from here;
-      otherwise, or if sending fails, the admin's own email app opens instead. */
   function replyInquiry(q) {
     const history = replyHistory(q);
     const canEmail = Email.configured;
@@ -972,18 +967,14 @@ const AdminViews = (() => {
     });
   }
 
-  /** Fallback: open the admin's own email app with the reply filled in, then ask
-      whether it was sent before marking the inquiry Replied. */
   async function openMailApp(q, text, record) {
     record(text, false);
     const subject = encodeURIComponent(`${CENTER.name}: ${t('inq.topic.' + q.topic)}`);
     let body = encodeURIComponent(text);
     let copied = false;
-    // Mail apps cut off very long mailto: links. Put long replies on the clipboard instead.
     if (body.length > 1500) {
-      try { await navigator.clipboard.writeText(text); copied = true; body = encodeURIComponent(t('inq.pasteHere')); } catch (e) { /* keep the long link */ }
+      try { await navigator.clipboard.writeText(text); copied = true; body = encodeURIComponent(t('inq.pasteHere')); } catch (e) {  }
     }
-    // A normal link click is less likely to be blocked than window.open().
     const a = document.createElement('a');
     a.href = `mailto:${encodeURIComponent(q.email)}?subject=${subject}&body=${body}`;
     a.click();
@@ -1001,7 +992,6 @@ const AdminViews = (() => {
     }
     App.render();
   }
-
 
   return { home, requests, schedule, accounts, inquiries, feedback, announcements };
 })();

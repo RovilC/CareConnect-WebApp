@@ -1,30 +1,13 @@
-/* =========================================================
-   email.js: SENDS EMAILS WITH EMAILJS
-   ---------------------------------------------------------
-   Used by the admin's Inquiries tab to answer families who
-   wrote from the public page. Talks to the EmailJS REST API
-   directly, so no extra library is needed.
-
-   The email's look is the template in your EmailJS account
-   (see docs/emailjs-template.html). These are the values it
-   can use: {{to_name}} {{to_email}} {{subject}} {{topic}}
-   {{reply_message}} {{{reply_html}}} {{original_message}}
-   {{center_name}} {{center_phone}} {{center_email}}
-   {{center_address}} {{logo_url}} {{site_url}} {{admin_name}}
-   ========================================================= */
-
+// Sends inquiry replies with EmailJS. The email's look is the template in your EmailJS account (docs/emailjs-template.html).
 const Email = (() => {
   const cfg = typeof EMAILJS_CONFIG === 'object' && EMAILJS_CONFIG ? EMAILJS_CONFIG : {};
   const configured = !!(cfg.serviceId && cfg.templateId && cfg.publicKey);
-  /** Real emails only go out in cloud mode. Demo mode only pretends, so the
-      sample inquiries (fake addresses) never use up the monthly emails. */
   const live = configured && Cloud.enabled;
   const API = 'https://api.emailjs.com/api/v1.0/email/send';
   const SITE = 'https://care-connect-web-app.web.app';
 
   const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  /** Sends one reply. Resolves { ok: true, demo? } or { ok: false, error }. */
   async function sendInquiryReply(inquiry, text, adminName) {
     if (!configured) return { ok: false, error: 'inq.emailOff' };
     if (!live) {

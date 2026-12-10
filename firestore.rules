@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// =========================================================
+// firestore.rules: WHO CAN READ AND CHANGE WHAT
+// ---------------------------------------------------------
+// The app's code runs in people's browsers, so anyone could
+// change it. These rules run on Google's servers and are the
+// real protection. Each person's role comes from their own
+// document in /users/{their Firebase uid}.
+//
+// Summary
+//   Visitors (not signed in): send an inquiry, read 4-5 star
+//                             reviews for the landing page.
+//   Parents:   their own profile, children, requests, notes,
+//              feedback and notifications. All sessions (times
+//              only, to find free slots), staff names,
+//              announcements.
+//   Therapists: everything except requests, feedback and
+//              inquiries. Can write notes and mark their own
+//              sessions done.
+//   Admin:     everything.
+// Deactivated accounts (status "inactive") lose all access.
+//
+// Test changes with:  firebase emulators:start
+// Deploy with:        firebase deploy --only firestore:rules
+// =========================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function active() { return hasProfile() && me().get('status', 'active') != 'inactive'; }
+    function isRole(r) { return active() && me().role == r; }
+    function isAdmin() { return isRole('admin'); }
+    function isTherapist() { return isRole('therapist'); }
+    function isParent() { return isRole('parent'); }
+    function isStaff() { return isAdmin() || isTherapist(); }
+    function uid() { return request.auth.uid; }
+    function changedOnly(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function idMatches(id) { return request.resource.data.id == id; }
+    function childOf(childId) { return get(/databases/$(database)/documents/children/$(childId)).data; }
+    function myChild(childId) { return exists(/databases/$(database)/documents/children/$(childId)) && childOf(childId).parentId == uid(); }
+
+    // ---------- Accounts ----------
+    match /users/{userId} {
+      // Parents can see staff (names on sessions) and themselves, not other parents.
+      // Everyone can read their own profile (even when deactivated, so the app can say so).
+      allow read: if (signedIn() && userId == uid())
+        || isStaff()
+        || (active() && resource.data.role in ['admin', 'therapist']);
+      // New accounts are made by the admin (tools/seed.js uses the Admin SDK, which skips rules).
+      allow create: if isAdmin() && idMatches(userId) && request.resource.data.role in ['parent', 'therapist', 'admin'];
+      allow update: if isAdmin()
+        || (active() && userId == uid() && changedOnly(['name', 'phone', 'address']));
+      allow delete: if false;
+    }
+
+    // ---------- Children ----------
+    match /children/{childId} {
+      allow read: if isStaff() || (isParent() && resource.data.parentId == uid());
+      allow create, update: if isAdmin() && idMatches(childId);
+      allow delete: if false;
+    }
+
+    // ---------- Sessions ----------
+    match /sessions/{sessionId} {
+      // Sessions hold ids and times only (no names), so every signed-in person can read
+      // them; parents need all of them to find free time slots.
+      allow read: if active();
+      allow create: if isAdmin()
+        || (isParent() && idMatches(sessionId) && request.resource.data.status == 'requested' && myChild(request.resource.data.childId));
+      allow update: if isAdmin()
+        // Parent asks to cancel their child's confirmed session
+        || (isParent() && myChild(resource.data.childId) && changedOnly(['status'])
+            && resource.data.status == 'confirmed' && request.resource.data.status == 'cancel_requested')
+        // Therapist marks their own session as completed
+        || (isTherapist() && resource.data.therapistId == uid() && changedOnly(['status'])
+            && request.resource.data.status == 'completed');
+      allow delete: if false;
+    }
+
+    // ---------- Requests (new session / cancel) ----------
+    match /requests/{requestId} {
+      allow read: if isAdmin() || (isParent() && resource.data.parentId == uid());
+      allow create: if isParent() && idMatches(requestId) && request.resource.data.parentId == uid()
+        && request.resource.data.status == 'pending' && myChild(request.resource.data.childId);
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // ---------- Session notes and AI summaries ----------
+    match /notes/{noteId} {
+      allow read: if isStaff() || (isParent() && resource.data.parentId == uid());
+      allow create: if (isAdmin() || (isTherapist() && request.resource.data.therapistId == uid())) && idMatches(noteId);
+      allow update: if isAdmin()
+        || (isTherapist() && resource.data.therapistId == uid() && request.resource.data.therapistId == uid());
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Feedback ----------
+    match /feedback/{feedbackId} {
+      // 4-5 star reviews are shown as testimonials on the public landing page.
+      allow read: if resource.data.rating >= 4
+        || isAdmin()
+        || (isParent() && resource.data.parentId == uid());
+      allow create: if isParent() && idMatches(feedbackId)
+        && (request.resource.data.parentId == uid() || request.resource.data.parentId == null)
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.get('message', '').size() <= 1000;
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- Announcements ----------
+    match /announcements/{annId} {
+      allow read: if active();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------- Inquiries from the public landing page ----------
+    match /inquiries/{inqId} {
+      // Anyone (no login) can send one, but only with the expected fields and sizes.
+      allow create: if idMatches(inqId)
+        && request.resource.data.keys().hasOnly(['id', 'name', 'email', 'phone', 'childAge', 'topic', 'message', 'status', 'createdAt'])
+        && request.resource.data.status == 'new'
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 1000
+        && request.resource.data.get('phone', '').size() <= 30
+        && request.resource.data.get('childAge', '').size() <= 40;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- Notifications ----------
+    match /notifications/{notifId} {
+      allow read: if isAdmin() || (active() && resource.data.userId == uid());
+      // Anyone signed in can notify someone (e.g. a parent's request notifies the admin).
+      allow create: if active() && idMatches(notifId) && request.resource.data.read == false;
+      // The owner can only mark it as read, or delete old ones.
+      allow update: if isAdmin() || (active() && resource.data.userId == uid() && changedOnly(['read']));
+      allow delete: if isAdmin() || (active() && resource.data.userId == uid());
+    }
+  }
+}

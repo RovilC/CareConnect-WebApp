@@ -170,8 +170,10 @@ const AdminViews = (() => {
         <div class="row">${UI.programBadge(s.program)}${UI.statusBadge(s.status)}</div>
         <p><strong>${esc(Utils.formatLongDate(s.date))}</strong><br>${esc(Utils.formatRange(s.start, s.end))}</p>
         <p>${esc(t('admin.therapist'))}: ${esc(userName(s.therapistId))}<br>${esc(t('admin.parent'))}: ${esc(child ? userName(child.parentId) : '—')} · ${esc(child ? (Store.users.get(child.parentId) || {}).phone || '' : '')}</p>`,
-      footer: `${canCancel ? `<button class="btn btn-danger" id="admin-cancel">${esc(t('admin.cancelSession'))}</button>` : ''}<button class="btn btn-outline" data-close>${esc(t('common.close'))}</button>`,
+      footer: `${canCancel ? `<button class="btn btn-danger" id="admin-cancel">${esc(t('admin.cancelSession'))}</button><button class="btn" id="admin-resched">${UI.icon('calendar', 16)} ${esc(t('admin.reschedule'))}</button>` : ''}<button class="btn btn-outline" data-close>${esc(t('common.close'))}</button>`,
       onMount(el, close) {
+        const rs = el.querySelector('#admin-resched');
+        if (rs) rs.addEventListener('click', () => { close(); rescheduleSession(s); });
         const btn = el.querySelector('#admin-cancel');
         if (btn) btn.addEventListener('click', async () => {
           close();
@@ -323,21 +325,22 @@ const AdminViews = (() => {
         </div>
         <div class="card table-wrap" style="padding:0" id="acc-table">
           ${accountTab === 'parents' ? `
-          <table class="table">
-            <thead><tr><th class="label">${esc(t('profile.name'))}</th><th class="label">${esc(t('admin.childrenCol'))}</th><th class="label">${esc(t('profile.phone'))}</th><th class="label">${esc(t('profile.email'))}</th><th class="label">${esc(t('admin.status'))}</th><th></th></tr></thead>
+          <table class="table acc-table">
+            <thead><tr><th class="label">${esc(t('profile.name'))}</th><th class="label">${esc(t('admin.childrenCol'))}</th><th class="label">${esc(t('profile.phone'))}</th><th class="label">${esc(t('profile.email'))}</th><th></th></tr></thead>
             <tbody>${parents.map((p) => `<tr>
-              <td><strong>${esc(p.name)}</strong></td>
-              <td>${Store.children.ofParent(p.id).map((c) => `${esc(c.firstName)} (${Utils.ageFromBirthday(c.birthday)})`).join(', ') || '—'}</td>
-              <td>${esc(p.phone || '')}</td><td>${esc(p.email)}</td><td>${statusBadge(p)}</td>
-              <td><div class="btn-row"><button class="btn btn-outline btn-sm" data-addchild="${p.id}">${esc(t('admin.addChild'))}</button>${toggleBtn(p)}</div></td></tr>`).join('')}
+              <td data-label="${esc(t('profile.name'))}" class="acc-name"><strong>${esc(p.name)}</strong>${statusBadge(p)}</td>
+              <td data-label="${esc(t('admin.childrenCol'))}"><div class="row" style="gap:6px">${Store.children.ofParent(p.id).map((c) => `<button type="button" class="chip-btn" data-editchild="${c.id}" title="${esc(t('admin.editChild'))}">${esc(c.firstName)} (${Utils.ageFromBirthday(c.birthday)}) ${UI.icon('edit', 13)}</button>`).join('') || '—'}</div></td>
+              <td data-label="${esc(t('profile.phone'))}">${esc(p.phone || '—')}</td><td data-label="${esc(t('profile.email'))}" class="acc-email">${esc(p.email)}</td>
+              <td class="acc-actions"><div class="btn-row"><button class="btn btn-outline btn-sm" data-edituser="${p.id}">${UI.icon('edit', 15)} ${esc(t('admin.edit'))}</button><button class="btn btn-outline btn-sm" data-addchild="${p.id}">${esc(t('admin.addChild'))}</button>${toggleBtn(p)}</div></td></tr>`).join('')}
             </tbody></table>${parents.length ? '' : `<p class="empty">${esc(t('admin.noMatch'))}</p>`}` : `
-          <table class="table">
-            <thead><tr><th class="label">${esc(t('profile.name'))}</th><th class="label">${esc(t('profile.programs'))}</th><th class="label">${esc(t('admin.weekLoad'))}</th><th class="label">${esc(t('profile.email'))}</th><th class="label">${esc(t('admin.status'))}</th><th></th></tr></thead>
+          <table class="table acc-table">
+            <thead><tr><th class="label">${esc(t('profile.name'))}</th><th class="label">${esc(t('profile.programs'))}</th><th class="label">${esc(t('admin.weekLoad'))}</th><th class="label">${esc(t('profile.email'))}</th><th></th></tr></thead>
             <tbody>${therapists.map((th) => `<tr>
-              <td><strong>${esc(th.name)}</strong></td>
-              <td><div class="row">${(th.programs || []).map(UI.programBadge).join('')}</div></td>
-              <td>${Scheduling.therapistLoad(th.id, Utils.today())}</td>
-              <td>${esc(th.email)}</td><td>${statusBadge(th)}</td><td>${toggleBtn(th)}</td></tr>`).join('')}
+              <td data-label="${esc(t('profile.name'))}" class="acc-name"><strong>${esc(th.name)}</strong>${statusBadge(th)}</td>
+              <td data-label="${esc(t('profile.programs'))}"><div class="row" style="gap:6px">${(th.programs || []).map(UI.programBadge).join('')}</div></td>
+              <td data-label="${esc(t('admin.weekLoad'))}">${Scheduling.therapistLoad(th.id, Utils.today())}</td>
+              <td data-label="${esc(t('profile.email'))}" class="acc-email">${esc(th.email)}</td>
+              <td class="acc-actions"><div class="btn-row"><button class="btn btn-outline btn-sm" data-edituser="${th.id}">${UI.icon('edit', 15)} ${esc(t('admin.edit'))}</button>${toggleBtn(th)}</div></td></tr>`).join('')}
             </tbody></table>${therapists.length ? '' : `<p class="empty">${esc(t('admin.noMatch'))}</p>`}`}
         </div>`;
     },
@@ -361,6 +364,16 @@ const AdminViews = (() => {
   };
 
   function mountRows(el) {
+    el.querySelectorAll('[data-edituser]').forEach((b) => b.addEventListener('click', () => {
+      const u = Store.users.get(b.dataset.edituser);
+      if (!u) return UI.goneToast();
+      if (u.role === 'therapist') editTherapist(u); else editParent(u);
+    }));
+    el.querySelectorAll('[data-editchild]').forEach((b) => b.addEventListener('click', () => {
+      const c = Store.children.get(b.dataset.editchild);
+      if (!c) return UI.goneToast();
+      editChild(c);
+    }));
     el.querySelectorAll('[data-addchild]').forEach((b) => b.addEventListener('click', () => addChild(b.dataset.addchild)));
     el.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
       const u = Store.users.get(b.dataset.toggle);
@@ -420,6 +433,194 @@ const AdminViews = (() => {
     return { firstName: v.childFirst, lastName: v.childLast, birthday: v.childBirthday, diagnosis: v.diagnosis, programs };
   }
 
+  /* ---------- Editing accounts and children ---------- */
+  const emailNote = () => (Store.isCloud ? `<p class="muted small">${esc(t('admin.emailCloudNote'))}</p>` : '');
+
+  function editParent(u) {
+    UI.modal({
+      title: t('admin.editParent', { name: u.name }),
+      body: `<form id="ep" class="stack-sm" novalidate>
+        <div class="field"><label class="label" for="ep-name">${esc(t('admin.fullName'))}</label><input class="input" id="ep-name" name="name" value="${esc(u.name)}"></div>
+        <div class="form-grid">
+          <div class="field"><label class="label" for="ep-phone">${esc(t('profile.phone'))}</label><input class="input" id="ep-phone" name="phone" value="${esc(u.phone || '')}"></div>
+          <div class="field"><label class="label" for="ep-bday">${esc(t('profile.birthday'))}</label><input class="input" id="ep-bday" name="birthday" type="date" max="${Utils.today()}" value="${esc(u.birthday || '')}"></div>
+        </div>
+        <div class="field"><label class="label" for="ep-address">${esc(t('profile.address'))}</label><input class="input" id="ep-address" name="address" value="${esc(u.address || '')}"></div>
+        <div class="field"><label class="label" for="ep-email">${esc(t('profile.email'))}</label><input class="input" id="ep-email" name="email" type="email" value="${esc(u.email)}" ${Store.isCloud ? 'readonly' : ''}>${emailNote()}</div>
+      </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ep-save">${esc(t('common.save'))}</button>`,
+      onMount(el, close) {
+        const form = el.querySelector('#ep');
+        el.querySelector('#ep-save').addEventListener('click', () => {
+          const v = UI.formValues(form);
+          const errors = {};
+          if (!v.name) errors.name = 'form.required';
+          if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
+          const bErr = birthdayError(v.birthday, false);
+          if (bErr) errors.birthday = bErr;
+          if (!Store.isCloud) {
+            if (!Utils.isValidEmail(v.email)) errors.email = 'auth.errEmail';
+            else if (Store.users.emailTaken(v.email, u.id)) errors.email = 'form.emailTaken';
+          }
+          if (!UI.showErrors(form, errors)) return;
+          const changes = { name: v.name, phone: v.phone, birthday: v.birthday, address: v.address };
+          if (!Store.isCloud) changes.email = v.email;
+          if (!Store.users.update(u.id, changes)) { close(); return UI.goneToast(); }
+          close();
+          UI.savedToast(t('admin.accountSaved'));
+          App.render();
+        });
+      }
+    });
+  }
+
+  function editTherapist(u) {
+    UI.modal({
+      title: t('admin.editTherapist', { name: u.name }),
+      body: `<form id="et" class="stack-sm" novalidate>
+        <div class="field"><label class="label" for="et-name">${esc(t('admin.fullName'))}</label><input class="input" id="et-name" name="name" value="${esc(u.name)}"></div>
+        <div class="form-grid">
+          <div class="field"><label class="label" for="et-phone">${esc(t('profile.phone'))}</label><input class="input" id="et-phone" name="phone" value="${esc(u.phone || '')}"></div>
+          <div class="field"><label class="label" for="et-email">${esc(t('profile.email'))}</label><input class="input" id="et-email" name="email" type="email" value="${esc(u.email)}" ${Store.isCloud ? 'readonly' : ''}></div>
+        </div>${emailNote()}
+        <div class="field"><span class="label">${esc(t('admin.handles'))}</span>
+          <div class="row">${PROGRAMS.map((p) => `<label class="check"><input type="checkbox" data-program="${p.code}" ${(u.programs || []).includes(p.code) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div>
+          <input type="hidden" name="programsCheck"></div>
+        <p class="muted small" id="et-warn"></p>
+      </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="et-save">${esc(t('common.save'))}</button>`,
+      onMount(el, close) {
+        const form = el.querySelector('#et');
+        const upcomingIn = (prog) => Store.sessions.ofTherapist(u.id).filter((s) => s.program === prog && ['confirmed', 'requested'].includes(s.status) && Utils.toDateTime(s.date, s.start) > Utils.now()).length;
+        // Warn when removing a program the therapist still has sessions in.
+        form.addEventListener('change', () => {
+          const removed = (u.programs || []).filter((c) => !form.querySelector(`[data-program="${c}"]`).checked);
+          const n = removed.reduce((sum, c) => sum + upcomingIn(c), 0);
+          el.querySelector('#et-warn').textContent = n ? t('admin.programRemoveWarn', { n }) : '';
+        });
+        el.querySelector('#et-save').addEventListener('click', () => {
+          const v = UI.formValues(form);
+          const programs = [...form.querySelectorAll('[data-program]:checked')].map((c) => c.dataset.program);
+          const errors = {};
+          if (!v.name) errors.name = 'form.required';
+          if (v.phone && !Utils.isValidPhone(v.phone)) errors.phone = 'form.phone';
+          if (!programs.length) errors.programsCheck = 'admin.errProgram';
+          if (!Store.isCloud) {
+            if (!Utils.isValidEmail(v.email)) errors.email = 'auth.errEmail';
+            else if (Store.users.emailTaken(v.email, u.id)) errors.email = 'form.emailTaken';
+          }
+          if (!UI.showErrors(form, errors)) return;
+          const changes = { name: v.name, phone: v.phone, programs };
+          if (!Store.isCloud) changes.email = v.email;
+          if (!Store.users.update(u.id, changes)) { close(); return UI.goneToast(); }
+          close();
+          UI.savedToast(t('admin.accountSaved'));
+          App.render();
+        });
+      }
+    });
+  }
+
+  function editChild(c) {
+    UI.modal({
+      title: t('admin.editChildTitle', { name: Store.children.fullName(c) }),
+      body: `<form id="ec" class="stack-sm" novalidate>${childFields('e-')}</form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ec-save">${esc(t('common.save'))}</button>`,
+      onMount(el, close) {
+        const form = el.querySelector('#ec');
+        mountAge(form);
+        form.childFirst.value = c.firstName || '';
+        form.childLast.value = c.lastName || '';
+        form.childBirthday.value = c.birthday || '';
+        form.childAge.value = c.birthday ? Utils.ageFromBirthday(c.birthday) : '';
+        form.diagnosis.value = c.diagnosis || '';
+        form.querySelectorAll('[data-program]').forEach((box) => { box.checked = (c.programs || []).includes(box.dataset.program); });
+        el.querySelector('#ec-save').addEventListener('click', () => {
+          const errors = {};
+          const child = readChild(form, errors);
+          if (!UI.showErrors(form, errors)) return;
+          if (!Store.children.update(c.id, child)) { close(); return UI.goneToast(); }
+          close();
+          UI.savedToast(t('admin.childSaved', { name: child.firstName }));
+          App.render();
+        });
+      }
+    });
+  }
+
+  /* ---------- Reschedule a session ---------- */
+  function rescheduleSession(s) {
+    const child = Store.children.get(s.childId);
+    const dur = Utils.timeToMinutes(s.end) - Utils.timeToMinutes(s.start);
+    const therapists = Store.users.therapistsFor(s.program);
+    if (!therapists.some((th) => th.id === s.therapistId)) { const cur = Store.users.get(s.therapistId); if (cur) therapists.unshift(cur); }
+    UI.modal({
+      title: t('admin.rescheduleTitle', { name: child ? child.firstName : '' }),
+      body: `<form id="rs" class="stack-sm" novalidate>
+        <div class="resched-from"><span class="label">${esc(t('admin.currently'))}</span>
+          <strong>${esc(Utils.formatLongDate(s.date))} · ${esc(Utils.formatRange(s.start, s.end))}</strong>
+          <span class="muted small">${esc(UI.programName(s.program))} · ${esc(userName(s.therapistId))}</span></div>
+        <div class="form-grid">
+          <div class="field"><label class="label" for="rs-date">${esc(t('admin.newDate'))}</label><input class="input" id="rs-date" name="date" type="date" min="${Utils.today()}" value="${esc(s.date)}"></div>
+          <div class="field"><label class="label" for="rs-start">${esc(t('admin.start'))}</label><input class="input" id="rs-start" name="start" type="time" step="900" value="${esc(s.start)}"></div>
+          <div class="field"><label class="label" for="rs-end">${esc(t('admin.end'))}</label><input class="input" id="rs-end" name="end" type="time" value="${esc(s.end)}" readonly tabindex="-1"></div>
+          <div class="field"><label class="label" for="rs-th">${esc(t('admin.therapist'))}</label>
+            <select class="input" id="rs-th" name="therapistId">${therapists.map((th) => `<option value="${th.id}" ${th.id === s.therapistId ? 'selected' : ''}>${esc(th.name)}</option>`).join('')}</select></div>
+        </div>
+        <div class="error-text" id="rs-conflict" role="alert"></div>
+        <div><button type="button" class="btn btn-outline" id="rs-ai">${UI.icon('spark', 18)} ${esc(t('admin.suggestAI'))}</button></div>
+        <div id="rs-ai-area"></div>
+        <label class="check"><input type="checkbox" name="notify" checked> ${esc(t('admin.notifyParent'))}</label>
+      </form>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="rs-save">${esc(t('admin.saveReschedule'))}</button>`,
+      onMount(el, close) {
+        const form = el.querySelector('#rs');
+        const setEnd = () => { if (Utils.isTime(form.start.value)) form.end.value = Utils.minutesToTime(Utils.timeToMinutes(form.start.value) + dur); };
+        form.start.addEventListener('change', setEnd);
+        const aiBtn = el.querySelector('#rs-ai');
+        aiBtn.addEventListener('click', async () => {
+          const area = el.querySelector('#rs-ai-area');
+          area.innerHTML = `<div class="ai-box"><span class="muted">${esc(t('ai.thinking'))}</span></div>`;
+          aiBtn.disabled = true;
+          try {
+            const free = Scheduling.findFreeSlots({ childId: s.childId, program: s.program, minHoursAhead: 1 });
+            const ranked = await AI.rankSlots({ slots: free, childId: s.childId, program: s.program });
+            if (!ranked.length) { area.innerHTML = `<p class="muted">${esc(t('parent.noSlots'))}</p>`; return; }
+            const best = ranked[0];
+            form.date.value = best.date; form.start.value = best.start; form.end.value = best.end; form.therapistId.value = best.therapistId;
+            area.innerHTML = `<div class="ai-box"><div class="spread"><strong>${esc(Utils.formatDate(best.date))} · ${esc(Utils.formatRange(best.start, best.end))} · ${esc(userName(best.therapistId))}</strong>${UI.aiBadge()}</div>
+              <span class="small">${esc(best.reason)}. ${esc(t('admin.aiFilled'))}</span></div>`;
+            if (AI.usedFallback()) area.insertAdjacentHTML('afterbegin', `<p class="muted small">${esc(t('ai.fallback'))}</p>`);
+          } catch (err) {
+            console.error(err);
+            area.innerHTML = `<p class="error-text">${esc(t('ai.error'))}</p>`;
+          } finally { aiBtn.disabled = false; }
+        });
+        el.querySelector('#rs-save').addEventListener('click', () => {
+          const v = UI.formValues(form);
+          const errors = {};
+          ['date', 'start', 'therapistId'].forEach((k) => { if (!v[k]) errors[k] = 'form.required'; });
+          if (!UI.showErrors(form, errors)) return;
+          const now = Store.sessions.get(s.id);
+          if (!now || !['confirmed', 'requested'].includes(now.status)) { close(); return UI.goneToast(); }
+          if (v.date === s.date && v.start === s.start && v.therapistId === s.therapistId) { close(); return; }
+          const planned = { childId: s.childId, program: s.program, therapistId: v.therapistId, date: v.date, start: v.start, end: v.end };
+          const c = Scheduling.conflicts(planned, s.id);
+          if (c.length) { el.querySelector('#rs-conflict').textContent = c.map((k) => t('conflict.' + k)).join(', '); return; }
+          Store.sessions.update(s.id, { date: v.date, start: v.start, end: v.end, therapistId: v.therapistId, rescheduledFrom: `${s.date} ${s.start}` });
+          if (child && v.notify) Store.notifications.send(child.parentId, {
+            en: `${child.firstName}'s ${UI.programName(s.program)} session moved from ${Utils.formatDate(s.date)} ${Utils.formatTime(s.start)} to ${Utils.formatDate(v.date)} ${Utils.formatTime(v.start)} with ${userName(v.therapistId)}.`,
+            fil: `Inilipat ang sesyon ni ${child.firstName} sa ${UI.programName(s.program)} mula ${s.date} ${Utils.formatTime(s.start)} papuntang ${v.date} ${Utils.formatTime(v.start)} kasama si ${userName(v.therapistId)}.`
+          });
+          if (v.therapistId !== s.therapistId) Store.notifications.send(v.therapistId, { en: `New session: ${child ? child.firstName : ''} on ${v.date} ${Utils.formatTime(v.start)}.`, fil: `Bagong sesyon: ${child ? child.firstName : ''} sa ${v.date} ${Utils.formatTime(v.start)}.` });
+          close();
+          UI.savedToast(t('admin.rescheduled'));
+          App.render();
+        });
+      }
+    });
+  }
+
   function createParent() {
     UI.modal({
       title: t('admin.createParent'),
@@ -445,7 +646,9 @@ const AdminViews = (() => {
       onMount(el, close) {
         const form = el.querySelector('#cp');
         mountAge(form);
-        el.querySelector('#cp-save').addEventListener('click', () => {
+        const saveBtn = el.querySelector('#cp-save');
+        saveBtn.addEventListener('click', async () => {
+          if (saveBtn.disabled) return;
           const v = UI.formValues(form);
           const errors = {};
           if (!v.first) errors.first = 'form.required';
@@ -459,7 +662,14 @@ const AdminViews = (() => {
           if (pbErr) errors.birthday = pbErr;
           const child = readChild(form, errors);
           if (!UI.showErrors(form, errors)) return;
-          const parent = Store.users.create({ role: 'parent', name: `${v.first} ${v.last}`, email: v.email, password: v.password, phone: v.phone, address: v.address, birthday: v.birthday, status: 'active' });
+          saveBtn.disabled = true;
+          const r = await Auth.createAccount({ role: 'parent', name: `${v.first} ${v.last}`, email: v.email, password: v.password, phone: v.phone, address: v.address, birthday: v.birthday, status: 'active' });
+          saveBtn.disabled = false;
+          if (!r.ok) {
+            if (r.field) return UI.showErrors(form, { [r.field]: r.error });
+            return UI.errorToast(t(r.error));
+          }
+          const parent = r.user;
           Store.children.create({ parentId: parent.id, ...child });
           close();
           UI.savedToast(t('admin.accountCreated'));
@@ -511,7 +721,9 @@ const AdminViews = (() => {
       footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="ct-save">${esc(t('admin.createAccount'))}</button>`,
       onMount(el, close) {
         const form = el.querySelector('#ct');
-        el.querySelector('#ct-save').addEventListener('click', () => {
+        const saveBtn = el.querySelector('#ct-save');
+        saveBtn.addEventListener('click', async () => {
+          if (saveBtn.disabled) return;
           const v = UI.formValues(form);
           const programs = [...form.querySelectorAll('[data-program]:checked')].map((c) => c.dataset.program);
           const errors = {};
@@ -523,7 +735,13 @@ const AdminViews = (() => {
           const pwErr = Auth.validatePassword(v.password);
           if (pwErr) errors.password = pwErr;
           if (!UI.showErrors(form, errors)) return;
-          Store.users.create({ role: 'therapist', name: v.name, email: v.email, phone: v.phone, programs, password: v.password, status: 'active' });
+          saveBtn.disabled = true;
+          const r = await Auth.createAccount({ role: 'therapist', name: v.name, email: v.email, phone: v.phone, programs, password: v.password, status: 'active' });
+          saveBtn.disabled = false;
+          if (!r.ok) {
+            if (r.field) return UI.showErrors(form, { [r.field]: r.error });
+            return UI.errorToast(t(r.error));
+          }
           close();
           UI.savedToast(t('admin.accountCreated'));
           accountTab = 'therapists';

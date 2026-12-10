@@ -1,0 +1,12 @@
+{
+  "name": "careconnect-tools",
+  "private": true,
+  "description": "Puts the demo accounts and sample data into Firebase. See README.md (Firebase setup).",
+  "scripts": {
+    "seed": "node seed.js",
+    "seed:emulator": "node seed.js --emulator --reset"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  }
+}

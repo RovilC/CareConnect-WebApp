@@ -68,9 +68,9 @@ const App = (() => {
       location.hash = user ? `#/${user.role}/home` : '';
       location.reload();
     });
-    app.querySelector('#err-reset').addEventListener('click', () => {
+    app.querySelector('#err-reset').addEventListener('click', async () => {
       try { Store.reset(); } catch (e) { SafeStorage.remove('careconnect-db-v1'); }
-      Auth.logout();
+      await Auth.logout();
       location.hash = '';
       location.reload();
     });
@@ -187,8 +187,8 @@ const App = (() => {
     mountLangToggle(app);
     // Reload the page after signing out, so nothing from this person
     // (AI chat, selected child, filters) is left in memory for the next person.
-    const logout = () => {
-      Auth.logout();
+    const logout = async () => {
+      await Auth.logout();
       location.hash = '';
       location.reload();
     };
@@ -236,7 +236,7 @@ const App = (() => {
     render();
   }
 
-  function start() {
+  async function start() {
     // Anything that goes wrong later shows a message instead of silently doing nothing.
     window.addEventListener('error', (e) => {
       console.error(e.error || e.message);
@@ -253,6 +253,22 @@ const App = (() => {
     window.addEventListener('cc-save-failed', () => { if (!saveFailed) { saveFailed = true; refreshBanners(); } });
     // Data changed in another tab: show it here too (unless the person is in the middle of typing).
     window.addEventListener('cc-data-changed', renderIfIdle);
+    // Cloud mode: Firestore refused or lost a change (no permission, quota, bad data).
+    window.addEventListener('cc-cloud-error', (e) => {
+      const code = e.detail && e.detail.code;
+      UI.errorToast(t(code === 'permission-denied' ? 'error.cloudDenied' : 'error.cloudSave'), 8000);
+    });
+
+    // Cloud mode loads the data from Firebase first (demo mode is ready at once).
+    const app = document.getElementById('app');
+    if (Store.isCloud) app.innerHTML = `<main class="main"><p class="muted" role="status" style="padding:40px 0;text-align:center">${esc(t('common.loading'))}</p></main>`;
+    const ready = await Store.ready;
+    if (!ready.ok) {
+      app.innerHTML = `<main class="main"><div class="card error-screen" role="alert"><h1>${esc(t('error.title'))}</h1>
+        <p class="muted" style="margin-top:8px">${esc(t('error.cloudStart'))}</p>
+        <div class="btn-row"><button class="btn" onclick="location.reload()">${esc(t('error.retry'))}</button></div></div></main>`;
+      return;
+    }
     render();
     if (Store.takeRepairedFlag()) UI.errorToast(t('error.repaired'), 8000);
 

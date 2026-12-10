@@ -6,8 +6,8 @@
    Inquiries are saved with Store.inquiries and show up in
    the Admin portal under "Inquiries".
 
-   Photos are free Unsplash photos, loaded straight from
-   images.unsplash.com. Each photo has a soft gradient behind
+   Photos show no child's face (hands, toys, backs only),
+   in assets/img/photos/. Each photo has a soft gradient behind
    it, so the page still looks fine offline.
    To use your own photos: put them in assets/img/ and change
    the PHOTOS paths below (e.g. 'assets/img/hero.jpg').
@@ -17,17 +17,18 @@ const Landing = (() => {
   const t = (...a) => I18n.t(...a);
   const esc = Utils.esc;
 
-  const unsplash = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1000&q=70`;
+  // Photos with no child's face visible, in assets/img/photos/.
+  const img = (name) => `assets/img/photos/${name}.jpg`;
   const PHOTOS = {
-    hero: unsplash('1708686816818-2b018e0c1296'),   // therapist playing with a child at a table
-    hero2: unsplash('1770096679844-57ca92c2b64b'),  // children drawing with a teacher
-    hero3: unsplash('1537655780520-1e392ead81f2'),  // toddlers with letter blocks
-    about: unsplash('1647627611823-d08fa901678e'),  // three children sitting in tall grass
-    LCD: unsplash('1607453998774-d533f65dac99'),    // children laughing and talking together
-    ABA: unsplash('1613950190144-4f2a84c75e8c'),    // child gluing paper onto a rainbow drawing
-    SR: unsplash('1771765754567-e7b5bbf6a3b3'),     // children learning with a teacher
-    PG: unsplash('1606092195730-5d7b9af1efc5'),     // children playing with a parachute
-    band: unsplash('1614113036347-9f60df80730a')    // children with bubbles (feedback section)
+    hero: img('handprints'),   // painted handprints on paper
+    hero2: img('tea-party'),   // pretend tea party with toys
+    hero3: img('blocks'),      // toddlers building with soft blocks
+    about: img('team-hands'),  // children's hands stacked together
+    LCD: img('tea-party'),     // pretend play builds talking
+    ABA: img('blocks'),        // small steps with blocks
+    SR: img('drawing'),        // drawing and painting
+    PG: img('team-hands'),     // playing together
+    band: img('handprints')    // feedback section background
   };
   const TOPICS = ['assessment', 'services', 'fees', 'enrollment', 'other'];
   const PROGRAM_ICON = { LCD: 'chat', ABA: 'target', SR: 'note', PG: 'users' };
@@ -160,7 +161,7 @@ const Landing = (() => {
       <footer class="lp-footer">
         <div class="lp-wrap spread">
           <div class="brand"><img class="logo-img sm" src="assets/img/logo.jpg" alt="" width="34" height="34"><strong>${esc(CENTER.name)}</strong></div>
-          <span class="muted small">© ${new Date().getFullYear()} CareConnect · ${esc(t('land.photos'))}</span>
+          <span class="muted small">© ${new Date().getFullYear()} CareConnect</span>
         </div>
       </footer>
     </div>`;
@@ -174,6 +175,8 @@ const Landing = (() => {
     const avg = all.length ? (all.reduce((n, f) => n + f.rating, 0) / all.length).toFixed(1) : '5.0';
     const who = (f) => {
       if (f.anonymous || !f.parentId) return t('land.fbAnon');
+      // Cloud mode: visitors can't read accounts, so the names are saved on the feedback itself.
+      if (f.parentFirst) return `${f.parentFirst} · ${f.childFirst ? t('land.fbParentOf', { name: f.childFirst }) : t('land.fbAnon')}`;
       const p = Store.users.get(f.parentId);
       const kid = p && Store.children.ofParent(p.id)[0];
       return p ? `${p.name.split(' ')[0]} · ${kid ? t('land.fbParentOf', { name: kid.firstName }) : t('land.fbAnon')}` : t('land.fbAnon');
@@ -185,14 +188,14 @@ const Landing = (() => {
           <div class="lp-fb-head">
             <span class="lp-eyebrow lime">${esc(t('land.fbEyebrow'))}</span>
             <h2>${esc(t('land.fbTitle'))}</h2>
-            <div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>
+            ${Store.isCloud ? '' /* visitors only load the good reviews, so an average would be misleading */ : `<div class="lp-fb-score"><b>${avg}</b><span class="lp-fb-stars">★★★★★</span><span>${all.length} ${esc(t('land.fbReviews'))}</span></div>`}
           </div>
           <div class="lp-fb-grid">
             ${list.map((f) => `
               <figure class="lp-quote">
                 <div class="lp-fb-stars">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</div>
                 <blockquote>${esc(f.message)}</blockquote>
-                <figcaption><span class="avatar">${esc(f.anonymous || !f.parentId ? 'SJ' : Utils.initials((Store.users.get(f.parentId) || {}).name || 'SJ'))}</span><span><strong>${esc(who(f))}</strong><span class="muted small" style="display:block">${esc(t('topic.' + f.topic))}</span></span></figcaption>
+                <figcaption><span class="avatar">${esc(f.anonymous || !f.parentId ? 'SJ' : Utils.initials(f.parentFirst || (Store.users.get(f.parentId) || {}).name || 'SJ'))}</span><span><strong>${esc(who(f))}</strong><span class="muted small" style="display:block">${esc(t('topic.' + f.topic))}</span></span></figcaption>
               </figure>`).join('')}
           </div>
         </div>

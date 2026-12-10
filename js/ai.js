@@ -9,15 +9,21 @@
    MODE 'mock' (default): answers are made by simple rules in
    this file, so the demo works offline with no API key.
 
-   MODE 'live': calls a real LLM (e.g. Google Gemini free tier)
-   through YOUR serverless function. See
+   MODE 'firebase' (cloud mode): real Google Gemini through
+   Firebase AI Logic (js/ai-firebase.mjs). No server needed.
+
+   MODE 'live': calls a real LLM through YOUR serverless
+   function instead. See
    serverless-example/netlify/functions/ai.js and the README.
    NEVER put an API key in this file: anyone can read browser JS.
    ========================================================= */
 
 const AI_CONFIG = {
-  mode: 'mock',                      // change to 'live' after deploying the serverless function
-  endpoint: '/.netlify/functions/ai', // URL of your serverless function
+  // 'firebase' = real Gemini through Firebase AI Logic (used automatically in cloud mode)
+  // 'live'     = real AI through your own serverless function (endpoint below)
+  // 'mock'     = built-in sample answers (demo mode, no internet needed)
+  mode: (typeof Cloud !== 'undefined' && Cloud.enabled) ? 'firebase' : 'mock',
+  endpoint: '/.netlify/functions/ai', // only for 'live'
   timeoutMs: 15000                     // give up on the AI after 15 seconds
 };
 
@@ -30,6 +36,15 @@ const AI = (() => {
       Always returns a non-empty string, or throws. */
   async function callLLM(system, prompt) {
     if (!navigator.onLine) throw new Error('offline');
+    if (AI_CONFIG.mode === 'firebase') {
+      const { generate } = await import('./ai-firebase.mjs');
+      const text = await Promise.race([
+        generate(system, prompt),
+        wait(AI_CONFIG.timeoutMs).then(() => { throw new Error('AI timed out'); })
+      ]);
+      if (typeof text !== 'string' || !text.trim()) throw new Error('AI sent an empty answer');
+      return text.trim();
+    }
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), AI_CONFIG.timeoutMs) : null;
     try {
@@ -53,7 +68,7 @@ const AI = (() => {
   let fallbackUsed = false;
   async function liveOrFallback(liveFn, mockFn) {
     fallbackUsed = false;
-    if (AI_CONFIG.mode !== 'live') {
+    if (AI_CONFIG.mode === 'mock') {
       return mockFn();
     }
     try {

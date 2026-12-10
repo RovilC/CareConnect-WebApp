@@ -2,6 +2,6 @@
 // Leave publicKey empty to turn email sending off (the Reply button then opens the admin's email app).
 const EMAILJS_CONFIG = {
   serviceId: 'service_az1tqya',
-  templateId: 'template_iq246or',
+  templateId: 'template_kvbrzih',
   publicKey: 'GCZJ0lNjb5Zy6lP2X'
 };

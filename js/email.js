@@ -45,7 +45,7 @@ const Email = (() => {
       const detail = await res.text().catch(() => '');
       console.error('EmailJS error', res.status, detail);
       if (res.status === 429 || /limit|quota/i.test(detail)) return { ok: false, error: 'inq.emailLimit' };
-      return { ok: false, error: 'inq.emailFailed' };
+      return { ok: false, error: 'inq.emailFailed', detail: `EmailJS ${res.status}: ${String(detail).slice(0, 160)}` };
     } catch (e) {
       console.error('EmailJS error', e);
       return { ok: false, error: e.name === 'AbortError' ? 'inq.emailTimeout' : 'error.network' };

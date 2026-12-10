@@ -963,7 +963,7 @@ const AdminViews = (() => {
           }
           sendBtn.disabled = false;
           sendBtn.innerHTML = `${UI.icon('send', 16)} ${esc(t('inq.tryAgain'))}`;
-          errBox.textContent = `${t(r.error)} ${t('inq.orMailApp')}`;
+          errBox.textContent = `${t(r.error)} ${t('inq.orMailApp')}${r.detail ? ` (${r.detail})` : ''}`;
           errBox.classList.remove('hidden');
           mailBtn.classList.remove('hidden');
         });

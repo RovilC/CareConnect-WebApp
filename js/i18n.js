@@ -474,6 +474,50 @@ Object.assign(STRINGS.fil, {
   'parent.historyHint': 'Lahat ng buod na sinuri at ibinahagi ng mga therapist ni {name}, pinakabago muna.'
 });
 
+/* ---------- Text for sending inquiry replies by email (EmailJS) ---------- */
+Object.assign(STRINGS.en, {
+  'inq.to': 'To: {email}',
+  'inq.sendEmail': 'Send email',
+  'inq.sending': 'Sending…',
+  'inq.tryAgain': 'Try again',
+  'inq.useMailApp': 'Use my email app',
+  'inq.orMailApp': 'You can try again, or send it from your own email app.',
+  'inq.emailHint': 'The family gets this by email from the center. When they answer, it goes to the center\'s inbox.',
+  'inq.emailHintDemo': 'Demo mode: no real email is sent. With Firebase on, this sends a real email.',
+  'inq.emailSent': 'Email sent to {email}. Inquiry marked Replied.',
+  'inq.emailSentDemo': 'Demo mode: email to {email} was not really sent. Inquiry marked Replied.',
+  'inq.emailFailed': 'The email could not be sent.',
+  'inq.emailLimit': 'The monthly email limit was reached.',
+  'inq.emailTimeout': 'Sending took too long.',
+  'inq.emailOff': 'Email sending is not set up.',
+  'inq.earlierReplies': 'Earlier replies ({n})',
+  'inq.repliesSent': 'Replies sent',
+  'inq.emailedOn': 'Emailed {date}',
+  'inq.savedOn': 'Saved {date}',
+  'inq.replyPlaceholder': 'Hi {name}, thank you for reaching out…'
+});
+Object.assign(STRINGS.fil, {
+  'inq.to': 'Para kay: {email}',
+  'inq.sendEmail': 'Ipadala ang email',
+  'inq.sending': 'Ipinapadala…',
+  'inq.tryAgain': 'Subukan muli',
+  'inq.useMailApp': 'Gamitin ang email app ko',
+  'inq.orMailApp': 'Puwedeng subukan muli, o ipadala mula sa sarili mong email app.',
+  'inq.emailHint': 'Matatanggap ito ng pamilya sa email mula sa center. Kapag sumagot sila, papasok ito sa inbox ng center.',
+  'inq.emailHintDemo': 'Demo mode: walang totoong email na ipapadala. Kapag naka-on ang Firebase, magpapadala ito ng totoong email.',
+  'inq.emailSent': 'Naipadala ang email kay {email}. Minarkahang Nasagot na.',
+  'inq.emailSentDemo': 'Demo mode: hindi talaga naipadala ang email kay {email}. Minarkahang Nasagot na.',
+  'inq.emailFailed': 'Hindi naipadala ang email.',
+  'inq.emailLimit': 'Naabot na ang limit ng email ngayong buwan.',
+  'inq.emailTimeout': 'Masyadong natagalan ang pagpapadala.',
+  'inq.emailOff': 'Hindi pa naka-set up ang pagpapadala ng email.',
+  'inq.earlierReplies': 'Mga naunang sagot ({n})',
+  'inq.repliesSent': 'Mga naipadalang sagot',
+  'inq.emailedOn': 'Na-email {date}',
+  'inq.savedOn': 'Na-save {date}',
+  'inq.replyPlaceholder': 'Hi {name}, salamat sa pagtatanong…'
+});
+
 const I18n = {
   lang: SafeStorage.get('careconnect-lang') === 'fil' ? 'fil' : 'en',
 

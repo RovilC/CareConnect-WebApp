@@ -239,6 +239,10 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
 .inq-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 .inq-meta span { display: inline-flex; align-items: center; gap: 6px; }
 .inq-reply { margin-top: 12px; background: var(--green-50); border-left: 3px solid var(--green-500); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.inq-reply-item + .inq-reply-item { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--green-200, #cfe5c2); }
+.inq-reply-item p { margin: 4px 0 2px; white-space: pre-line; }
+.inq-history { margin: 0 0 12px; font-size: 14px; background: var(--green-50); border-radius: 10px; padding: 8px 12px; }
+.inq-history summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .inq-quote { background: #F4F7F4; border-radius: 12px; padding: 12px 14px; font-size: 14px; color: var(--muted); }
 
 .main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }

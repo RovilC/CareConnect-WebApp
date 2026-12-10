@@ -875,7 +875,8 @@ const AdminViews = (() => {
               <span>${UI.icon('mail', 14)} <a href="mailto:${esc(q.email)}">${esc(q.email)}</a></span>
               ${q.phone ? `<span>${UI.icon('phone', 14)} ${esc(q.phone)}</span>` : ''}
             </div>
-            ${q.reply ? `<div class="inq-reply"><strong>${esc(t('inq.yourReply'))}</strong><p>${esc(q.reply)}</p></div>` : ''}
+            ${replyHistory(q).length ? `<div class="inq-reply"><strong>${esc(t(replyHistory(q).length > 1 ? 'inq.repliesSent' : 'inq.yourReply'))}</strong>${replyHistory(q).map((r) => `
+              <div class="inq-reply-item"><p>${esc(r.text)}</p>${r.at ? `<span class="muted small">${esc(t(r.emailed ? 'inq.emailedOn' : 'inq.savedOn', { date: Utils.timeAgo(r.at) }))}</span>` : ''}</div>`).join('')}</div>` : ''}
             <div class="btn-row" style="margin-top:12px">
               <button class="btn btn-sm" data-reply="${q.id}">${UI.icon('send', 16)} ${esc(t(q.reply ? 'inq.replyAgain' : 'inq.reply'))}</button>
               ${q.status === 'new' ? `<button class="btn btn-outline btn-sm" data-read="${q.id}">${UI.icon('check', 16)} ${esc(t('inq.markRead'))}</button>` : ''}
@@ -895,51 +896,112 @@ const AdminViews = (() => {
     }
   };
 
-  /** No email server yet: we save the reply, open the admin's mail app with the text filled in,
-      and only mark it Replied once the admin confirms the email was sent. */
+  /** Every reply sent for an inquiry, oldest first. Older records only have "reply". */
+  function replyHistory(q) {
+    if (Array.isArray(q.replies) && q.replies.length) return q.replies;
+    return q.reply ? [{ text: q.reply, at: q.repliedAt || '', emailed: q.status === 'replied' }] : [];
+  }
+
+  /** Reply modal. With EmailJS set up (js/email-config.js) the email is sent from here;
+      otherwise, or if sending fails, the admin's own email app opens instead. */
   function replyInquiry(q) {
+    const history = replyHistory(q);
+    const canEmail = Email.configured;
     UI.modal({
       title: t('inq.replyTo', { name: q.name }),
       body: `<div class="inq-quote">${esc(q.message)}</div>
+        <p class="muted small" style="margin:8px 0 12px">${UI.icon('mail', 14)} ${esc(t('inq.to', { email: q.email }))}</p>
+        ${history.length ? `<details class="inq-history"><summary>${esc(t('inq.earlierReplies', { n: history.length }))}</summary>${history.map((r) => `<div class="inq-reply-item"><p>${esc(r.text)}</p>${r.at ? `<span class="muted small">${esc(Utils.timeAgo(r.at))}</span>` : ''}</div>`).join('')}</details>` : ''}
         <form id="reply-form" novalidate><div class="field"><label class="label" for="reply-text">${esc(t('inq.yourReply'))}</label>
-        <textarea class="input" id="reply-text" name="reply" maxlength="2000">${esc(q.reply || '')}</textarea></div></form>
-        <p class="muted small">${esc(t('inq.replyHint'))}</p>`,
-      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button><button class="btn" id="reply-save">${UI.icon('send', 16)} ${esc(t('inq.sendReply'))}</button>`,
+        <textarea class="input" id="reply-text" name="reply" maxlength="2000" placeholder="${esc(t('inq.replyPlaceholder', { name: q.name.split(' ')[0] }))}"></textarea></div></form>
+        <div class="error-text hidden" id="reply-error" role="alert"></div>
+        <p class="muted small" id="reply-hint">${esc(t(canEmail ? (Email.live ? 'inq.emailHint' : 'inq.emailHintDemo') : 'inq.replyHint'))}</p>`,
+      footer: `<button class="btn btn-outline" data-close>${esc(t('common.cancel'))}</button>
+        <button class="btn btn-outline hidden" id="reply-mailapp">${UI.icon('mail', 16)} ${esc(t('inq.useMailApp'))}</button>
+        <button class="btn" id="reply-save">${UI.icon('send', 16)} ${esc(t(canEmail ? 'inq.sendEmail' : 'inq.sendReply'))}</button>`,
       onMount(m, close) {
-        m.querySelector('#reply-save').addEventListener('click', async () => {
-          const form = m.querySelector('#reply-form');
+        const form = m.querySelector('#reply-form');
+        const sendBtn = m.querySelector('#reply-save');
+        const mailBtn = m.querySelector('#reply-mailapp');
+        const errBox = m.querySelector('#reply-error');
+        const readReply = () => {
           const v = UI.formValues(form);
-          if (!UI.showErrors(form, v.reply ? {} : { reply: 'form.required' })) return;
-          if (!Store.inquiries.get(q.id)) { close(); return UI.goneToast(); }
-          // Keep the text even if the email never goes out, so nothing typed is lost.
-          Store.inquiries.update(q.id, { reply: v.reply });
+          if (!UI.showErrors(form, v.reply ? {} : { reply: 'form.required' })) return null;
+          if (!Store.inquiries.get(q.id)) { close(); UI.goneToast(); return null; }
+          return v.reply;
+        };
+        const record = (text, emailed) => {
+          const fresh = Store.inquiries.get(q.id);
+          if (!fresh) return;
+          const at = new Date().toISOString();
+          const replies = [...replyHistory(fresh), { text, at, emailed, by: (Auth.currentUser() || {}).name || '' }];
+          Store.inquiries.update(q.id, emailed
+            ? { reply: text, replies, status: 'replied', repliedAt: at }
+            : { reply: text, replies });
+        };
 
-          const subject = encodeURIComponent(`${CENTER.name}: ${t('inq.topic.' + q.topic)}`);
-          let body = encodeURIComponent(v.reply);
-          let copied = false;
-          // Mail apps cut off very long mailto: links. Put long replies on the clipboard instead.
-          if (body.length > 1500) {
-            try { await navigator.clipboard.writeText(v.reply); copied = true; body = encodeURIComponent(t('inq.pasteHere')); } catch (e) { /* keep the long link */ }
-          }
-          // A normal link click is less likely to be blocked than window.open().
-          const a = document.createElement('a');
-          a.href = `mailto:${encodeURIComponent(q.email)}?subject=${subject}&body=${body}`;
-          a.click();
+        mailBtn.addEventListener('click', async () => {
+          const text = readReply();
+          if (!text) return;
           close();
-          if (copied) UI.toast(t('inq.copied'), 6000);
+          await openMailApp(q, text, record);
+        });
 
-          const sent = await UI.confirmDialog({ title: t('inq.didSendTitle'), message: t('inq.didSendBody', { email: q.email }), confirmLabel: t('inq.didSendYes') });
-          if (sent) {
-            Store.inquiries.update(q.id, { status: 'replied', repliedAt: new Date().toISOString() });
-            UI.savedToast(t('inq.replied'));
-          } else {
-            UI.toast(t('inq.replySavedOnly'), 5000);
+        sendBtn.addEventListener('click', async () => {
+          const text = readReply();
+          if (!text) return;
+          if (!canEmail) { close(); return openMailApp(q, text, record); }
+          sendBtn.disabled = true;
+          sendBtn.textContent = t('inq.sending');
+          errBox.classList.add('hidden');
+          const r = await Email.sendInquiryReply(q, text, (Auth.currentUser() || {}).name);
+          if (r.ok) {
+            record(text, true);
+            close();
+            UI.savedToast(t(r.demo ? 'inq.emailSentDemo' : 'inq.emailSent', { email: q.email }));
+            App.render();
+            return;
           }
-          App.render();
+          sendBtn.disabled = false;
+          sendBtn.innerHTML = `${UI.icon('send', 16)} ${esc(t('inq.tryAgain'))}`;
+          errBox.textContent = `${t(r.error)} ${t('inq.orMailApp')}`;
+          errBox.classList.remove('hidden');
+          mailBtn.classList.remove('hidden');
         });
       }
     });
   }
+
+  /** Fallback: open the admin's own email app with the reply filled in, then ask
+      whether it was sent before marking the inquiry Replied. */
+  async function openMailApp(q, text, record) {
+    record(text, false);
+    const subject = encodeURIComponent(`${CENTER.name}: ${t('inq.topic.' + q.topic)}`);
+    let body = encodeURIComponent(text);
+    let copied = false;
+    // Mail apps cut off very long mailto: links. Put long replies on the clipboard instead.
+    if (body.length > 1500) {
+      try { await navigator.clipboard.writeText(text); copied = true; body = encodeURIComponent(t('inq.pasteHere')); } catch (e) { /* keep the long link */ }
+    }
+    // A normal link click is less likely to be blocked than window.open().
+    const a = document.createElement('a');
+    a.href = `mailto:${encodeURIComponent(q.email)}?subject=${subject}&body=${body}`;
+    a.click();
+    if (copied) UI.toast(t('inq.copied'), 6000);
+
+    const sent = await UI.confirmDialog({ title: t('inq.didSendTitle'), message: t('inq.didSendBody', { email: q.email }), confirmLabel: t('inq.didSendYes') });
+    if (sent && Store.inquiries.get(q.id)) {
+      const fresh = Store.inquiries.get(q.id);
+      const replies = replyHistory(fresh).slice();
+      if (replies.length) replies[replies.length - 1] = { ...replies[replies.length - 1], emailed: true };
+      Store.inquiries.update(q.id, { replies, status: 'replied', repliedAt: new Date().toISOString() });
+      UI.savedToast(t('inq.replied'));
+    } else {
+      UI.toast(t('inq.replySavedOnly'), 5000);
+    }
+    App.render();
+  }
+
 
   return { home, requests, schedule, accounts, inquiries, feedback, announcements };
 })();

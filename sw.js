@@ -7,7 +7,7 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v8';
+const CACHE_VERSION = 'careconnect-v9';
 const APP_FILES = [
   './',
   './index.html',
@@ -31,6 +31,8 @@ const APP_FILES = [
   './js/ai.js',
   './js/auth.js',
   './js/ui.js',
+  './js/email-config.js',
+  './js/email.js',
   './js/views/landing.js',
   './js/views/shared.js',
   './js/views/parent.js',

@@ -34,23 +34,39 @@ jobs:
           projectId: care-connect-web-app
           expires: 7d
 
+  # The live site. Uses the same action as the previews, which only needs
+  # the Hosting permissions that Firebase's GitHub setup grants.
   deploy:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: care-connect-web-app
+          channelId: live
+
+  # Firestore rules and indexes, in their own job so a missing permission
+  # here never blocks the site. The service account needs the roles
+  # "Firebase Rules Admin", "Cloud Datastore Index Admin" and
+  # "Service Usage Consumer" (README.md, Firebase setup).
+  rules:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - name: Check the secret is set up
+      - name: Write the service account file
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$SA" ]; then
-            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first (README.md, Firebase setup)."
-            exit 1
-          fi
-          echo "$SA" > "$RUNNER_TEMP/sa.json"
-      - name: Deploy site and Firestore rules
+        run: echo "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Deploy Firestore rules and indexes
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx --yes firebase-tools@latest deploy --only hosting,firestore:rules,firestore:indexes --project care-connect-web-app --non-interactive
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project care-connect-web-app --non-interactive

@@ -19,6 +19,9 @@ const Email = (() => {
     const params = {
       to_name: inquiry.name,
       to_email: inquiry.email,
+      email: inquiry.email,
+      user_email: inquiry.email,
+      name: inquiry.name,
       subject: `${CENTER.name}: ${topic}`,
       topic,
       reply_message: text,

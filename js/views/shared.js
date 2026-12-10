@@ -59,6 +59,7 @@ const SharedViews = (() => {
         errorBox.classList.remove('hidden');
       }
 
+      UI.passwordToggles(form);
       const submitBtn = form.querySelector('button[type=submit]');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();

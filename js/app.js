@@ -188,6 +188,8 @@ const App = (() => {
     // Reload the page after signing out, so nothing from this person
     // (AI chat, selected child, filters) is left in memory for the next person.
     const logout = async () => {
+      const ok = await UI.confirmDialog({ title: t('auth.signOut'), message: t('auth.logoutConfirm'), confirmLabel: t('auth.signOut') });
+      if (!ok) return;
       await Auth.logout();
       location.hash = '';
       location.reload();

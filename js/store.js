@@ -100,6 +100,9 @@ const Store = (() => {
 
   /** Writes everything to the browser. Returns false if the browser refused (storage full or blocked). */
   function save() {
+    // Keep the readable names on records up to date (see addNames in data.js). In cloud
+    // mode only the admin may write every record, so others stamp names when they create.
+    if (!CLOUD || isAdminNow()) addNames(db);
     if (CLOUD) return cloudSave();
     let text = JSON.stringify(db);
     let ok = SafeStorage.set(KEY, text);
@@ -266,6 +269,16 @@ const Store = (() => {
   }
 
   const byId = (list, id) => db[list].find((x) => x.id === id) || null;
+  const isAdminNow = () => { const u = me && byId('users', me); return !!u && u.role === 'admin'; };
+
+  /** Adds childName / parentName to a new record (see addNames in data.js). */
+  function stampNames(item) {
+    const kid = item.childId ? byId('children', item.childId) : null;
+    if (kid) item.childName = `${kid.firstName} ${kid.lastName}`.trim();
+    const parent = byId('users', item.parentId || (kid && kid.parentId));
+    if (parent && parent.name) item.parentName = parent.name;
+    return item;
+  }
 
   /** Changes one item. Returns null (and changes nothing) if it no longer exists. */
   function updateItem(list, id, changes) {
@@ -308,7 +321,7 @@ const Store = (() => {
     fullName: (c) => (c ? `${c.firstName} ${c.lastName}` : ''),
     update: (id, changes) => updateItem('children', id, changes),
     create(data) {
-      const child = { id: Utils.uid('c'), ...data };
+      const child = stampNames({ id: Utils.uid('c'), ...data });
       db.children.push(child);
       save();
       return child;
@@ -345,7 +358,7 @@ const Store = (() => {
     all: () => db.requests.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     pending: () => requests.all().filter((r) => r.status === 'pending'),
     create(data) {
-      const r = { id: Utils.uid('r'), status: 'pending', createdAt: new Date().toISOString(), ...data };
+      const r = stampNames({ id: Utils.uid('r'), status: 'pending', createdAt: new Date().toISOString(), ...data });
       db.requests.push(r);
       save();
       return r;
@@ -387,7 +400,7 @@ const Store = (() => {
       if (child && !fields.parentId) fields.parentId = child.parentId;
       if (n) Object.assign(n, fields);
       else {
-        n = { id: Utils.uid('n'), summary: '', summaryStatus: 'none', createdAt: new Date().toISOString(), ...fields };
+        n = stampNames({ id: Utils.uid('n'), summary: '', summaryStatus: 'none', createdAt: new Date().toISOString(), ...fields });
         db.notes.push(n);
       }
       save();

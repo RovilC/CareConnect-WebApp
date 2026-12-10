@@ -7,7 +7,7 @@
    download the new version.
    ========================================================= */
 
-const CACHE_VERSION = 'careconnect-v7';
+const CACHE_VERSION = 'careconnect-v8';
 const APP_FILES = [
   './',
   './index.html',

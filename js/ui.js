@@ -36,7 +36,9 @@ const UI = (() => {
     arrow: 'M5 12h14M13 6l6 6-6 6',
     check: 'M5 12l5 5 9-10',
     facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v8h4v-8h3l1-4h-4V8z',
-    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z'
+    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z',
+    eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    eyeOff: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2'
   };
   function icon(name, size = 20) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[name] || ''}"/></svg>`;
@@ -98,8 +100,37 @@ const UI = (() => {
     });
     const first = backdrop.querySelector('.modal-body input, .modal-body select, .modal-body textarea, .modal-foot button');
     if (first) first.focus();
+    passwordToggles(backdrop);
     if (onMount) onMount(backdrop.querySelector('.modal'), close);
     return close;
+  }
+
+  /** Adds an eye button to every password box inside root, to show or hide what was typed. */
+  function passwordToggles(root) {
+    root.querySelectorAll('input[type="password"]').forEach((input) => {
+      if (input.parentElement.classList.contains('pw-wrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'pw-wrap';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pw-toggle';
+      const paint = (shown) => {
+        btn.innerHTML = icon(shown ? 'eyeOff' : 'eye', 20);
+        btn.setAttribute('aria-label', t(shown ? 'auth.hidePassword' : 'auth.showPassword'));
+        btn.title = btn.getAttribute('aria-label');
+        btn.setAttribute('aria-pressed', String(shown));
+      };
+      paint(false);
+      btn.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        paint(show);
+        input.focus();
+      });
+      wrap.appendChild(btn);
+    });
   }
 
   /** Yes/No dialog. Resolves true if the user confirms. */
@@ -278,7 +309,7 @@ const UI = (() => {
     return list.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(programName(c))}</option>`).join('');
   }
 
-  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, formValues, showErrors, programOptions };
+  return { icon, annTag, calendar, mountCalendar, fab, mountFab, programName, programBadge, statusBadge, aiBadge, toast, modal, confirmDialog, passwordToggles, formValues, showErrors, programOptions };
 })();
 
 /* ---------- Error-message helpers (kept outside the block above on purpose,

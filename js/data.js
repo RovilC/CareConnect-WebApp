@@ -68,6 +68,31 @@ const PROGRAMS = [
   }
 ];
 
+/** Copies readable names onto records that only hold ids, so the Firebase console
+    shows "Liam Santos" instead of just "c_liam". Updates names that changed and
+    returns how many records it changed. Two collections are skipped on purpose:
+    sessions (every parent can read all of them to find free slots) and feedback
+    (good reviews are public testimonials, so they keep first names only). */
+function addNames(data) {
+  const users = new Map((data.users || []).map((u) => [u.id, u]));
+  const kids = new Map((data.children || []).map((c) => [c.id, c]));
+  let changed = 0;
+  const set = (item, field, value) => {
+    if (!value || item[field] === value) return;
+    item[field] = value;
+    changed++;
+  };
+  const parentName = (id) => (users.get(id) || {}).name || '';
+  const childName = (id) => { const c = kids.get(id); return c ? `${c.firstName} ${c.lastName}`.trim() : ''; };
+  (data.children || []).forEach((c) => set(c, 'parentName', parentName(c.parentId)));
+  ['notes', 'requests'].forEach((name) => (data[name] || []).forEach((item) => {
+    const kid = kids.get(item.childId);
+    set(item, 'childName', childName(item.childId));
+    set(item, 'parentName', parentName(item.parentId || (kid && kid.parentId)));
+  }));
+  return changed;
+}
+
 /** Builds the full sample database. Called once by store.js. */
 function buildSeedData() {
   const today = Utils.today();
@@ -187,7 +212,9 @@ function buildSeedData() {
     { id: Utils.uid('nt'), userId: 'u_admin', text: { en: 'Joy Reyes asked to cancel a session for Mia.', fil: 'Humiling si Joy Reyes na kanselahin ang isang sesyon ni Mia.' }, read: false, createdAt: now }
   ];
 
-  return { version: 1, users, children, sessions, notes, requests, feedback, announcements, notifications };
+  const data = { version: 1, users, children, sessions, notes, requests, feedback, announcements, notifications };
+  addNames(data);
+  return data;
 }
 
 /** Sample inquiries from the public landing page (no account needed). */

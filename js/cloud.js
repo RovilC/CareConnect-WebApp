@@ -16,10 +16,14 @@ const Cloud = (() => {
   const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   /** Local testing against the Firebase emulators: add ?emulator=1 to the address. */
   const useEmulator = isLocalHost && params.get('emulator') === '1';
+  /** Local testing in demo mode (browser storage) even though a config is set: ?demo=1 */
+  const forceDemo = isLocalHost && params.get('demo') === '1';
 
+  // The emulators always use the "demo-careconnect" project, so a local test can
+  // never touch the real database.
   const config = useEmulator
-    ? (FIREBASE_CONFIG || { apiKey: 'demo-key', authDomain: 'demo-careconnect.firebaseapp.com', projectId: 'demo-careconnect', appId: 'demo-app' })
-    : FIREBASE_CONFIG;
+    ? { apiKey: 'demo-key', authDomain: 'demo-careconnect.firebaseapp.com', projectId: 'demo-careconnect', appId: 'demo-app' }
+    : forceDemo ? null : FIREBASE_CONFIG;
   const enabled = !!(config && config.projectId);
 
   const SDK = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
